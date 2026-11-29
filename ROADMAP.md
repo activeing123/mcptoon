@@ -32,7 +32,7 @@
 | Homebrew tap | ✅ 自有 tap,每日 auto-bump(宽限 14h) | activeing123/homebrew-mcptoon |
 | Scoop | ✅ 自有 bucket,`checkver` 跟随 GitHub release | activeing123/scoop-mcptoon |
 | Chocolatey | 🟡 **0.8.40 已批准**(2026-11-18,virtualex);0.8.41 待推(人工构建 nupkg) | community.chocolatey.org/packages/mcptoon |
-| winget | 🟡 PR #480716(0.8.40)卡 **微软 CLA 未签**,版主队列约 5.7k;版本目录不可改,新版本要新开 PR | github.com/microsoft/winget-pkgs/pull/480716 |
+| winget | ⛔ 放弃(2026-11-28 用户定:不签微软 CLA、不向微软提交个人身份);PR #480716 已自行关闭 | — |
 | HOL Registry | ✅ owner-verified(2026-10-22);徽章 trust 指标仍未定,先不贴 | hol.org |
 | awesome-mcp-servers | 🟡 PR #12910 就绪等合(listed+badge 双条件已满足) | github.com/punkpeye/awesome-mcp-servers/pull/12910 |
 | claude-plugins / awesome-mcp-clients | 🟡 #5653 / #283+#290 等审(星数 <500 前不催) | — |
