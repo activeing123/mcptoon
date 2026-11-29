@@ -126,6 +126,33 @@ def _tool_annotations(server: str, tool: str) -> dict | None:
     return None
 
 
+def _walk_arguments(args: dict):
+    """Yield every ``(key, value)`` pair in the arguments tree, at any depth.
+
+    Nested containers are walked too: a destructive statement one level down —
+    ``{"params": {"sql": "DROP TABLE t"}}`` — used to walk straight past the
+    scan when only top-level keys were inspected (external report 2026-11-08,
+    the residual left after the 0.8.35 fix). ``seen`` stops a self-referencing
+    structure from looping forever; JSON-RPC payloads are acyclic, but nothing
+    enforces that on a hand-built dict.
+    """
+    stack: list[tuple[str | None, Any]] = [(None, args)]
+    seen: set[int] = set()
+    while stack:
+        key, value = stack.pop()
+        yield key, value
+        if isinstance(value, dict):
+            if id(value) in seen:
+                continue
+            seen.add(id(value))
+            stack.extend(value.items())
+        elif isinstance(value, (list, tuple)):
+            if id(value) in seen:
+                continue
+            seen.add(id(value))
+            stack.extend((None, item) for item in value)
+
+
 def _scan_arguments(args: dict | None) -> str | None:
     """Inspect the call arguments: explicit force/confirm, then content.
 
@@ -133,22 +160,22 @@ def _scan_arguments(args: dict | None) -> str | None:
     ``readOnlyHint`` branch can reuse them. A read-only *hint* is server-supplied
     metadata; it may clear a name false positive, but it must never switch off
     the inspection of what is actually being passed.
+
+    The whole tree is inspected, not just the top level — a destructive
+    statement nested one level down is the same statement.
     """
     if not args or not isinstance(args, dict):
         return None
-    # 4a. Explicit force/confirm flags
-    for key in ("force", "confirm"):
-        if key in args and args[key] is True:
+    for key, value in _walk_arguments(args):
+        # 4a. Explicit force/confirm flags, at any depth
+        if key in ("force", "confirm") and value is True:
             return f"argument contains dangerous flag: {key}=true"
-    # 4b. Destructive statement hidden in a sql/shell-style argument
-    for key in _DANGEROUS_ARG_KEYS:
-        val = args.get(key)
-        if not isinstance(val, str):
-            continue
-        low = val.lower()
-        for pat in _DANGEROUS_ARG_PATTERNS:
-            if re.search(pat, low):
-                return f"argument '{key}' contains a destructive statement"
+        # 4b. Destructive statement hidden in a sql/shell-style argument
+        if key in _DANGEROUS_ARG_KEYS and isinstance(value, str):
+            low = value.lower()
+            for pat in _DANGEROUS_ARG_PATTERNS:
+                if re.search(pat, low):
+                    return f"argument '{key}' contains a destructive statement"
     return None
 
 

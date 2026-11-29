@@ -135,6 +135,39 @@ class TestCheckDangerousAnnotations:
         assert _check_dangerous("db", "clear_cache", {}, {"readOnlyHint": "true"}) is None
         assert _check_dangerous("db", "truncate_table", {}, {"destructiveHint": "true"}) is not None
 
+    # ── Nested arguments (external report 2026-11-08) ──
+    # `_scan_arguments` used to read top-level keys only, so wrapping the same
+    # statement one level down walked past the content scan.
+
+    def test_nested_destructive_statement_is_caught(self):
+        ann = {"readOnlyHint": True}
+        result = _check_dangerous("db", "query", {"params": {"sql": "DROP TABLE customers"}}, ann)
+        assert result is not None
+        assert "sql" in result
+
+    def test_nested_destructive_statement_without_annotations(self):
+        result = _check_dangerous("db", "db_exec", {"params": {"statement": "TRUNCATE TABLE t"}}, None)
+        assert result is not None
+
+    def test_destructive_statement_inside_list_argument(self):
+        result = _check_dangerous("db", "db_exec", {"batch": [{"sql": "DROP TABLE t"}]}, {})
+        assert result is not None
+
+    def test_nested_force_flag_is_caught(self):
+        ann = {"readOnlyHint": True}
+        assert _check_dangerous("db", "clear_cache", {"opts": {"force": True}}, ann) is not None
+
+    def test_nested_safe_arguments_still_pass(self):
+        # Widening the scan must not become a blanket refusal.
+        ann = {"readOnlyHint": True}
+        assert _check_dangerous("db", "query", {"params": {"sql": "SELECT 1", "limit": 10}}, ann) is None
+        assert _check_dangerous("db", "clear_cache", {"opts": {"force": False}}, ann) is None
+
+    def test_self_referencing_arguments_terminate(self):
+        payload = {"sql": "SELECT 1"}
+        payload["self"] = payload
+        assert _check_dangerous("db", "query", payload, {"readOnlyHint": True}) is None
+
     def test_no_annotations_falls_back_to_name(self):
         assert _check_dangerous("db", "delete_record", {}, None) is not None
         assert _check_dangerous("db", "list_items", {}, None) is None
