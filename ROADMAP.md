@@ -1,8 +1,8 @@
 # mcptoon 产品路线图 & 更新计划
 
 > **唯一权威路线图。所有版本计划以此文件为准。**
-> **最后更新**: 2026-09-27
-> **当前版本**: v0.8.41 | 3211 passed + 2 skipped | 0 依赖 | Agent Plugins Spec 1.0.0
+> **最后更新**: 2026-11-28
+> **当前版本**: v0.8.41 | 3217 passed + 2 skipped | 0 依赖 | Agent Plugins Spec 1.0.0
 > **目标**: 让"零配置 + Token 效率"成为轻量 CLI 区间的事实标准
 > **版本策略**: 产品上小步维护，**战略重心 = 推广与转化**（2026-08-27 用户定调）
 
@@ -21,22 +21,27 @@
 
 ---
 
-## 📦 发布渠道状态（2026-09-01 更新）
+## 📦 发布渠道状态(2026-11-28 更新)
 
 | 渠道 | 状态 | 地址 |
 |------|------|------|
-| GitHub | ✅ v0.7.2，CI 全绿 | github.com/activeing123/mcptoon |
-| PyPI | ✅ 0.7.2 | pypi.org/project/mcptoon/0.7.2 |
-| MCP Registry | ✅ 收录 v0.7.0（0.7.1 元数据更新：用户指示过几天再更） | registry.modelcontextprotocol.io |
-| Glama | ✅ 收录 + Dockerfile 构建检查通过（python -m 方案，见 .scratch 存档） | glama.ai/mcp/servers/activeing123/mcptoon |
-| awesome-mcp-servers | 🟡 PR #12910 就绪等合（listed+badge 双条件已满足） | github.com/punkpeye/awesome-mcp-servers/pull/12910 |
-| claude-plugins / awesome-mcp-clients | 🟡 #5653 / #283+#290 等审 | — |
-| mcp.so | 👀 爬虫观察中（topics 已布） | — |
-| Product Hunt | ✅ 产品页 + 首条 maker 评论（2026-09-02） | producthunt.com/products/mcptoon |
-| Dev.to | ✅ 6 篇（最新 2026-09-02 v0.7.2 技能文，ID 4551846） | dev.to/mcptokensaver |
-| Hashnode | ✅ 文章已发布（Agent Plugins 篇） | mcptoon.hashnode.dev |
-| HN | ⛔ 渠道暂停：账号信誉受限，勿再提交 | — |
-| Reddit | ⛔ IP 被封（403），回帖文案已备，解封即发 | r/mcp |
+| GitHub | ✅ v0.8.41,CI 全绿(2026-11-28 复核) | github.com/activeing123/mcptoon |
+| PyPI | ✅ 0.8.41 | pypi.org/project/mcptoon/ |
+| MCP Registry | ✅ 每次发版自动发布(`publish-mcp.yml`,OIDC) | registry.modelcontextprotocol.io |
+| Glama | ✅ 收录 + 0.8.41 release 已发布(2026-11-26 邮件确认) | glama.ai/mcp/servers/activeing123/mcptoon |
+| Homebrew tap | ✅ 自有 tap,每日 auto-bump(宽限 14h) | activeing123/homebrew-mcptoon |
+| Scoop | ✅ 自有 bucket,`checkver` 跟随 GitHub release | activeing123/scoop-mcptoon |
+| Chocolatey | 🟡 **0.8.40 已批准**(2026-11-18,virtualex);0.8.41 待推(人工构建 nupkg) | community.chocolatey.org/packages/mcptoon |
+| winget | 🟡 PR #480716(0.8.40)卡 **微软 CLA 未签**,版主队列约 5.7k;版本目录不可改,新版本要新开 PR | github.com/microsoft/winget-pkgs/pull/480716 |
+| HOL Registry | ✅ owner-verified(2026-10-22);徽章 trust 指标仍未定,先不贴 | hol.org |
+| awesome-mcp-servers | 🟡 PR #12910 就绪等合(listed+badge 双条件已满足) | github.com/punkpeye/awesome-mcp-servers/pull/12910 |
+| claude-plugins / awesome-mcp-clients | 🟡 #5653 / #283+#290 等审(星数 <500 前不催) | — |
+| mcp.so | 👀 爬虫观察中(topics 已布) | — |
+| Product Hunt | ✅ 产品页 + 首条 maker 评论(2026-09-02) | producthunt.com/products/mcptoon |
+| Dev.to | ✅ 6 篇(最新 2026-09-02 v0.7.2 技能文,ID 4551846) | dev.to/mcptokensaver |
+| Hashnode | ✅ 文章已发布(Agent Plugins 篇) | mcptoon.hashnode.dev |
+| HN | ⛔ 渠道暂停:账号信誉受限,勿再提交 | — |
+| Reddit | ⛔ IP 被封(403),回帖文案已备,解封即发 | r/mcp |
 
 ---
 

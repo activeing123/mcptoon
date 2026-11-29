@@ -5,6 +5,27 @@ All notable changes to mcptoon will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **Argument inspection now walks nested arguments.** `_scan_arguments()` read
+  top-level keys only, so the same destructive statement one level down —
+  `{"params": {"sql": "DROP TABLE t"}}` — walked past the content scan, and a
+  nested `{"opts": {"force": true}}` did too. The walk now covers nested dicts and
+  lists, carries a `seen` set so a self-referencing payload cannot loop, and stays
+  narrow (a nested `SELECT 1` or `force: false` still passes). External report
+  2026-11-08, the residual left after the 0.8.35 fix. Six tests in
+  `tests/test_router.py` pin it.
+
+### Changed
+
+- **Both READMEs lead with the shared-catalog claim.** The headline is now
+  "All agents share one set of skills and MCP! And built-in compression: MCP tool
+  schemas 46,808→3,303 tokens, skill catalog 1,835,987→39 tokens." (zh: 所有 Agent
+  共用一套 skills 和 MCP!并且自带压缩:…) instead of "One Place for All Your
+  Agents' MCP Tools and Skills."
+
 ## [0.8.41] - 2026-11-26
 
 ### Added
