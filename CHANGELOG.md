@@ -5,7 +5,7 @@ All notable changes to mcptoon will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.8.42] - 2026-12-01
 
 ### Fixed
 
@@ -22,8 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Both READMEs lead with the shared-catalog claim.** The headline is now
   "All agents share one set of skills and MCP! And built-in compression: MCP tool
-  schemas 46,808→3,303 tokens, skill catalog 1,835,987→39 tokens." (zh: 所有 Agent
-  共用一套 skills 和 MCP!并且自带压缩:…) instead of "One Place for All Your
+  schemas 46,808→3,303 tokens, skill catalog 1,835,987→39 tokens." instead of "One Place for All Your
   Agents' MCP Tools and Skills."
 
 ## [0.8.41] - 2026-11-26
