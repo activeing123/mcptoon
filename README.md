@@ -685,6 +685,29 @@ For the hosts that take a file, this is exactly what lands where:
 | VS Code Copilot | `mcptoon sync --self` writes VS Code's MCP config |
 | Any agent that can run a shell | call `mcptoon` directly — zero config |
 
+**DSH takes no MCP mount by default.** DSH does not read an `mcpServers` JSON: its MCP
+servers are plugin rows in a profile's `cordis.patch.yml`. mcptoon deliberately does not
+write that file — it is the host's own patch format, and DSH itself may rewrite it — so
+`sync --self` stops at the pointer above. If you would rather have the MCP leg (the same
+tools as native `mcp__mcptoon__*` entries, at the cost of keeping mcptoon's 12 tool
+schemas resident every turn), append this to
+`$DSH_HOME/profiles/<profile>/cordis.patch.yml` and restart DSH:
+
+```yaml
+- insert:
+    - id: mcp-mcptoon
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: mcptoon
+        transport: stdio
+        command: 'C:\path\to\python.exe'   # the interpreter mcptoon is installed under
+        args: ['-m', 'mcptoon', 'serve']
+        toolCallTimeoutMs: 180000
+```
+
+Delete the block to go back to the shell leg. Measured on one machine: the shell leg costs
+~0.83 s per call, this one ~0.32 s, and the resident schemas cost 3,303 tokens per turn.
+
 ```bash
 # Agent needs GitHub access mid-task? It just runs:
 mcptoon add github --url https://api.githubcopilot.com/mcp/

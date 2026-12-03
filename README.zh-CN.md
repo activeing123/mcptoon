@@ -607,6 +607,27 @@ mcptoon 是 **CLI 工具**——是管理器，不是常驻代理或服务——
 | VS Code Copilot | `mcptoon sync --self` 写 VS Code 的 MCP 配置 |
 | 任何能跑 shell 的 Agent | 直接调 `mcptoon`，零配置 |
 
+**DSH 默认不挂 MCP。** DSH 不读 `mcpServers` 那套 JSON：它的 MCP 服务器是 profile 里
+`cordis.patch.yml` 的插件行。mcptoon 有意不替你写这个文件——它是宿主自己的补丁格式，
+DSH 自己也可能重写它——所以 `sync --self` 到上面那条指针为止。如果你更想要 MCP 那条腿
+（工具以原生 `mcp__mcptoon__*` 出现，代价是 mcptoon 那 12 个工具的 schema 每轮常驻），
+把下面这段追加到 `$DSH_HOME/profiles/<profile>/cordis.patch.yml` 并重启 DSH：
+
+```yaml
+- insert:
+    - id: mcp-mcptoon
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: mcptoon
+        transport: stdio
+        command: 'C:\path\to\python.exe'   # mcptoon 装在其下的那个解释器
+        args: ['-m', 'mcptoon', 'serve']
+        toolCallTimeoutMs: 180000
+```
+
+把这段删掉就退回 shell 那条腿。本机实测：shell 腿每次调用约 0.83 秒，这条约 0.32 秒，
+常驻 schema 每轮 3,303 token。
+
 ```bash
 # Agent 干活干到一半需要 GitHub 访问？它自己跑：
 mcptoon add github --url https://api.githubcopilot.com/mcp/
