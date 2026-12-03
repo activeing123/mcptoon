@@ -1085,11 +1085,14 @@ class MCPClient:
         if not isinstance(result, dict):
             return result
 
-        # New protocol: structuredContent is the authoritative result
-        if result.get("structuredContent") is not None:
-            return result["structuredContent"]
-
-        # Check for MCP error
+        # An MCP error is checked FIRST, before structuredContent. A server is
+        # allowed to attach structuredContent to an error result, and openmotion
+        # does exactly that — `structuredContent.result.error` — so the old order
+        # returned the error object as if it were ordinary data. The CLI then
+        # printed it and exited 0, which meant `mcptoon call ... && next` ran the
+        # next step on a failed tool (measured 2026-12-02: on the same four cases
+        # the CLI was correct 3/4 and the MCP path 4/4, the one divergence being
+        # exactly this). isError is the authoritative failure signal.
         if result.get("isError"):
             contents = result.get("content", [])
             err_text = " ".join(
@@ -1097,6 +1100,10 @@ class MCPClient:
                 if isinstance(c, dict) and c.get("type") == "text"
             )
             return {"error": True, "message": err_text or "MCP tool returned error"}
+
+        # New protocol: structuredContent is the authoritative result
+        if result.get("structuredContent") is not None:
+            return result["structuredContent"]
 
         contents = result.get("content", [])
         if not contents:

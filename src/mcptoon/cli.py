@@ -1793,6 +1793,14 @@ def _read_stdin_text():
     missed. Read the bytes and decode deliberately: UTF-8 first, because that is what
     every MCP client and `--stdin` example produces, falling back to the stream's own
     encoding so a legacy console-piped payload still arrives unchanged.
+
+    Decode the UTF-8 attempt with ``utf-8-sig``, not ``utf-8``: on Windows the two
+    most natural ways to produce a payload both prepend a BOM — PowerShell's
+    ``Out-File -Encoding utf8`` and a plain ``... | mcptoon call ... --stdin``
+    pipeline. ``utf-8`` keeps that BOM as U+FEFF and ``json.loads`` then rejects the
+    whole payload with "Unexpected UTF-8 BOM (decode using utf-8-sig)" (measured
+    2026-12-02). ``utf-8-sig`` strips a leading BOM when present and is byte-for-byte
+    identical to ``utf-8`` when it is absent, so nothing else changes.
     """
     buffer = getattr(sys.stdin, "buffer", None)
     if buffer is None:
@@ -1801,7 +1809,7 @@ def _read_stdin_text():
     if not raw:
         return ""
     try:
-        return raw.decode("utf-8")
+        return raw.decode("utf-8-sig")
     except UnicodeDecodeError:
         return raw.decode(sys.stdin.encoding or "utf-8", errors="replace")
 
@@ -1977,6 +1985,20 @@ def _cmd_call(rest, fmt, head_n, max_chars, full, use_stdin=False, fallback_json
                 except json.JSONDecodeError:
                     pass
                 args[k] = v
+            else:
+                # Bare token: neither JSON nor key=value. This used to be dropped
+                # silently, which turned a shell quoting mistake into a *wrong
+                # argument* instead of an error: `requirements=有 空格 的 中文`
+                # arrives as four argv items, the first becomes requirements="有",
+                # and the other three vanished without a word — the tool then ran
+                # on truncated input and "succeeded" (measured 2026-12-02). An
+                # argument that arrives wrong is recoverable; one that disappears
+                # is not. Fail loudly instead.
+                _err(f"Error: {item!r} is not a key=value argument, so it was not applied.")
+                _err("  A value containing spaces must be quoted as ONE argv item:")
+                _err('    mcptoon call <server> <tool> "title=hello world"')
+                _err("  Nested or list values: pass JSON, or use --stdin.")
+                sys.exit(1)
 
     _warn_missing_args(server, tool, args)
     result = call_tool(server, tool, args, is_destructive=is_destructive,
@@ -2160,7 +2182,8 @@ def _render_result(result, fmt, head_n, max_chars, full, fallback_json=False,
     """
     if fmt == "smart":
         from . import compressor as _compressor
-        text, _stats = _compressor.compress_with_ccr(result, server=server, tool=tool)
+        text, _stats = _compressor.compress_with_ccr(result, server=server, tool=tool,
+                                                     notice_to_stderr=True)
         if text is not None:
             print(text)
             return

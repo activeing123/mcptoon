@@ -783,6 +783,23 @@ def call_tool_auto(
                     chosen = sname
         except Exception:
             chosen = servers_with_tool[0]
+        # Say which server won and what the alternatives were. Choosing silently
+        # is the same failure class as the silently-truncated arguments fixed in
+        # this release: the call lands on a server the caller never named, and
+        # nothing in the output says so — so a wrong-server result reads as a
+        # wrong-tool result. Measured 2026-12-02: `generate_image` exists on both
+        # blender-mcp and comfy-mcp, and `--auto generate_image` picked one
+        # without a word (it then ran a GPU generation the caller did not aim at
+        # this server). stderr, never stdout: `--json` consumers need a clean
+        # stream, and MCP's JSON-RPC rides stdout.
+        try:
+            import sys as _sys
+            print(f"note: '{tool}' exists on {len(servers_with_tool)} servers "
+                  f"({', '.join(servers_with_tool)}); using '{chosen}'. "
+                  f"Be explicit next time: mcptoon call <server> {tool} ...",
+                  file=_sys.stderr)
+        except Exception:
+            pass
 
     _r = call_tool(chosen, tool, args, is_destructive, skip_poisoning_check, return_envelope)
     return (_r, chosen) if return_server else _r

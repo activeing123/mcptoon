@@ -63,6 +63,7 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 from typing import Any
 
 # ─── Defaults ───
@@ -444,7 +445,8 @@ def _tail(handle: str | None) -> str:
 
 def compress_with_ccr(obj: Any, *, server: str, tool: str,
                       str_budget: int = DEFAULT_STR_BUDGET,
-                      keep_head: int = DEFAULT_KEEP_HEAD) -> tuple[str | None, dict]:
+                      keep_head: int = DEFAULT_KEEP_HEAD,
+                      notice_to_stderr: bool = False) -> tuple[str | None, dict]:
     """Compress, store the original for retrieval, and render the text view.
 
     This is the whole smart pipeline in one place so the MCP bridge
@@ -494,7 +496,17 @@ def compress_with_ccr(obj: Any, *, server: str, tool: str,
     text = json.dumps(crushed, ensure_ascii=False, separators=(",", ":"))
     line = notice(stats, handle)
     if line:
-        text = f"{text}\n{line}"
+        if notice_to_stderr:
+            # The CLI promises machine-readable stdout (`--json`, `| jq`,
+            # `json.loads`), so the notice must not live in the body there.
+            # Appending it turned a valid payload into "Extra data: line 2
+            # column 1" for every consumer (measured 2026-12-02: `mcptoon call
+            # ... > out.json` produced 13,587 bytes of valid JSON followed by
+            # the notice line, and `json.loads` rejected the file). This is the
+            # same rule the footer already applies to its own savings line.
+            print(line, file=sys.stderr)
+        else:
+            text = f"{text}\n{line}"
     return text, stats
 
 
