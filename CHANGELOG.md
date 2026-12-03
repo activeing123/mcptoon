@@ -5,6 +5,22 @@ All notable changes to mcptoon will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.44] - 2026-12-03
+
+### Docs
+
+- **DSH's missing MCP leg is now stated, with the recipe to add it.** DSH does not read an
+  `mcpServers` JSON — its MCP servers are plugin rows in a profile's `cordis.patch.yml` —
+  so `mcptoon sync --self` stops at the skill pointer for DSH, and that was only
+  discoverable by reading `sync.py`. Both READMEs now say it under the per-host table and
+  carry the exact `- insert:` block to paste into
+  `$DSH_HOME/profiles/<profile>/cordis.patch.yml`, with the measured trade-off: 0.83 s per
+  call on the shell leg versus 0.32 s on the MCP leg, for 3,303 tokens of resident tool
+  schemas every turn. No adapter is added — the writer would have to splice text into a
+  host-owned patch format that still ships as `0.1.5-rc.2`, and a malformed block makes DSH
+  fail to load the profile. Revisit if that format ships stable. Reported in
+  [#63](https://github.com/activeing123/mcptoon/issues/63), closed as not planned.
+
 ## [0.8.43] - 2026-12-02
 
 ### Fixed
