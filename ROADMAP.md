@@ -21,18 +21,18 @@
 
 ---
 
-## 📦 发布渠道状态(2026-11-28 更新)
+## 📦 发布渠道状态(2026-12-03 更新)
 
 | 渠道 | 状态 | 地址 |
 |------|------|------|
-| GitHub | ✅ v0.8.41,CI 全绿(2026-11-28 复核) | github.com/activeing123/mcptoon |
-| PyPI | ✅ 0.8.41 | pypi.org/project/mcptoon/ |
+| GitHub | ✅ v0.8.44,CI 全绿(2026-12-03 复核) | github.com/activeing123/mcptoon |
+| PyPI | ✅ 0.8.44 | pypi.org/project/mcptoon/ |
 | MCP Registry | ✅ 每次发版自动发布(`publish-mcp.yml`,OIDC) | registry.modelcontextprotocol.io |
 | Glama | ✅ 收录 + 0.8.41 release 已发布(2026-11-26 邮件确认) | glama.ai/mcp/servers/activeing123/mcptoon |
 | Homebrew tap | ✅ 自有 tap,每日 auto-bump(宽限 14h) | activeing123/homebrew-mcptoon |
 | Scoop | ✅ 自有 bucket,`checkver` 跟随 GitHub release | activeing123/scoop-mcptoon |
-| Chocolatey | 🟡 **0.8.40 已批准**(2026-11-18,virtualex);0.8.41 待推(人工构建 nupkg) | community.chocolatey.org/packages/mcptoon |
-| winget | ⛔ 放弃(2026-11-28 用户定:不签微软 CLA、不向微软提交个人身份);PR #480716 已自行关闭 | — |
+| Chocolatey | 🟡 **0.8.42 已上线**(feed 实测 2026-12-03);0.8.44 已于 2026-12-03 推送(feed 回 **HTTP 201**,进审核队列,等 virtualex 虚拟化);包源 `drafts/choco-mcptoon/0.8.44/` | community.chocolatey.org/packages/mcptoon |
+| winget | ⛔ 放弃(2026-11-28 用户定:不签微软 CLA、不向微软提交个人身份);PR #480716 = **关闭未合并**(`merged_at` 为空,上游 `manifests/a/activeing123/mcptoon` 404);`release_sync.py` 曾在 2026-12-03 前把它误报成 merged,已修 | — |
 | HOL Registry | ✅ owner-verified(2026-10-22);徽章 trust 指标仍未定,先不贴 | hol.org |
 | awesome-mcp-servers | 🟡 PR #12910 就绪等合(listed+badge 双条件已满足) | github.com/punkpeye/awesome-mcp-servers/pull/12910 |
 | claude-plugins / awesome-mcp-clients | 🟡 #5653 / #283+#290 等审(星数 <500 前不催) | — |
@@ -52,11 +52,11 @@
 ────────────────────   ────────────────────   ────────────────────
 插排一图流 hero ✅      长文 ×3（痛点/方案/教程）   quickstart 成就感 ✅
 15 秒短视频（脚本✅）    dev.to/Medium 英文母版✅   demo 一键对比 ✅
-X/Reddit 一图+一句话     知乎/掘金/公号投放         一键安装脚本（待做）
+X/Reddit 一图+一句话     知乎/掘金/公号投放         一键安装脚本 ✅（v0.7.2）
 ```
 
 - **待执行**：长文润色发布、短视频渲染（hyperframes 可用）、
-  「小白使用手册」独立页、一键安装脚本、渠道分发。
+  「小白使用手册」独立页、渠道分发。
 - **推广物料审核流**：全部产物先落本地 → 用户审核 → 批准后才推 GitHub/发布。
 
 ---
