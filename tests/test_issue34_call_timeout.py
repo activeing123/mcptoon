@@ -193,3 +193,58 @@ def test_per_server_timeout_overrides_the_pool_default():
     finally:
         pool.close()
     assert "RESPONSE_TIMEOUT" in str(exc.value)
+
+
+# ── The failure must name its own escape hatch (2026-12-06) ─────────────────
+#
+# Measured on this machine 2026-12-03: a ComfyUI tool answered at 31,937ms
+# against the 30s default, so the call died one second short of working, and the
+# ledger recorded a bare "server went silent". The cap has been configurable all
+# along; the message just never said so.
+
+def test_timeout_error_names_the_override_when_the_default_fired(monkeypatch):
+    from mcptoon import client as client_mod
+    from mcptoon.client import MCPError
+
+    monkeypatch.delenv("MCPTOON_CALL_TIMEOUT", raising=False)
+    # Shrink the *default* so the test need not wait 30s: the hint keys off
+    # "the cap in force is the default", not off the numeric value 30.
+    monkeypatch.setattr(client_mod, "_DEFAULT_CALL_TIMEOUT", 1)
+    pool = MCPClientPool(_slow_cfg(), timeout=1)
+    try:
+        with pytest.raises(MCPError) as exc:
+            pool.call("slow", "sleep", {"seconds": 4})
+    finally:
+        pool.close()
+    msg = str(exc.value)
+    assert "MCPTOON_CALL_TIMEOUT" in msg
+    assert "default 1s" in msg
+
+
+def test_timeout_error_stays_plain_when_the_cap_is_not_the_default(monkeypatch):
+    """A per-server `timeout: 120` must not be told to set the env var: the env
+    var cannot override a per-server cap, and "default 30s" would be a lie."""
+    from mcptoon.client import MCPError
+
+    monkeypatch.delenv("MCPTOON_CALL_TIMEOUT", raising=False)
+    pool = MCPClientPool(_slow_cfg(), timeout=1)  # default is 30, so 1 is deliberate
+    try:
+        with pytest.raises(MCPError) as exc:
+            pool.call("slow", "sleep", {"seconds": 4})
+    finally:
+        pool.close()
+    assert "raise the cap" not in str(exc.value)
+
+
+def test_timeout_error_stays_plain_when_the_env_already_sets_the_cap(monkeypatch):
+    """No advice the caller already took: the env var was set, so hint nothing."""
+    from mcptoon.client import MCPError
+
+    monkeypatch.setenv("MCPTOON_CALL_TIMEOUT", "5")
+    pool = MCPClientPool(_slow_cfg(), timeout=1)
+    try:
+        with pytest.raises(MCPError) as exc:
+            pool.call("slow", "sleep", {"seconds": 4})
+    finally:
+        pool.close()
+    assert "raise the cap" not in str(exc.value)

@@ -119,3 +119,27 @@ class TestManifestErrorRendering:
     def test_cli_delegates_to_the_one_table(self):
         assert _explain_server_error("PROCESS_DIED: boom") == \
                manifest_mod.explain_error("PROCESS_DIED: boom")
+
+
+class TestTimeoutAdviceStopsContradictingItself:
+    """The advice must not tell a different story from the client (2026-12-06).
+
+    `RESPONSE_TIMEOUT` used to blame only "something is waiting on you — run it by
+    hand", while the client had just appended "if it is merely slow, raise the
+    cap". Two stories for one error: a ComfyUI call that answered at 31,937 ms
+    against a 30 s cap was the second story, and `doctor` told the reader the
+    first one.
+    """
+
+    def test_advice_names_both_causes(self):
+        _, step = manifest_mod.explain_error(
+            "[RESPONSE_TIMEOUT] no JSON-RPC response for request id 2 within 30s "
+            "(server went silent)")
+        assert "Run it once by hand" in step, step   # waiting on a login or a prompt
+        assert "MCPTOON_CALL_TIMEOUT" in step, step  # or merely slow
+
+    def test_advice_does_not_quote_a_default_it_cannot_know(self):
+        # Under a per-server `timeout: 120`, "default 30s" would be a lie. The env
+        # var name is the only part that is true in every context.
+        _, step = manifest_mod.explain_error("RESPONSE_TIMEOUT: went silent")
+        assert "default 30" not in step, step

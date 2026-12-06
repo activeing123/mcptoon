@@ -440,8 +440,19 @@ def hint(*, lng: str = "en", stream=None) -> str:
         facts = {}
     tools = int(facts.get("tools") or 0)
     saved = int(facts.get("tokens_saved") or 0)
+    # Two savings figures exist and both are true: "slim schemas only" (full minus
+    # `--slim`) and "the wired gateway" (full minus what actually stays resident).
+    # Measured on this machine (2026-12-06): 31,911 (66%) vs 45,304 (93%). The
+    # banner quoted the slim one while `status` quoted the gateway one, so two of
+    # our own screens disagreed about the same fact. Prefer the gateway figure
+    # whenever there is one, and name the caliber so the number is comparable.
+    gw_saved = int(facts.get("gateway_saved") or 0)
+    how = "省" if zh else "saved"
+    if gw_saved:
+        saved = gw_saved
+        how = "网关省" if zh else "gateway saves"
     stats = (f" ({tools} {'个工具' if zh else 'tools'}, "
-             f"{'省' if zh else 'saved'} {saved:,} tokens)") if tools else ""
+             f"{how} {saved:,} tokens)") if tools else ""
     nxt = "mcptoon status"
 
     if zh:

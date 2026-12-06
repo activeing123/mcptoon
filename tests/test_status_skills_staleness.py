@@ -12,14 +12,18 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""`status` must flag a skills index that lags the live catalog.
+"""`status` must not lecture about a stale skills index — it repairs it.
 
 Reported 2026-10-17: `mcptoon status` showed 464 skills (the built index) while
-`bench` / `footer-facts` showed 469 (a live scan), with no hint which was
-current. `status` deliberately reads the index and does not walk the filesystem,
-so the fix is to *say so* when the footer's cached live count is higher, and name
-the refresh command. These drive `_cmd_status` and pin both the stale hint and
-its absence when the counts agree.
+`bench` / `footer-facts` showed 469 (a live scan). The 2026-10-17 fix printed
+"(live catalog has 469 — index may be stale, run `mcptoon skills index`)" — two
+numbers for one fact plus homework. Since 2026-12-06 `status` rebuilds the index
+itself when the live count is higher, and only prints the caveat when that
+rebuild could not run (read-only home, scan error) — then the command really is
+the fix. These drive `_cmd_status` and pin both halves.
+
+`ensure_index` is stubbed in every case: the real one rebuilds from the real
+skill roots and writes the real index file, which a unit test must never do.
 """
 import io
 from contextlib import redirect_stdout
@@ -31,17 +35,30 @@ from mcptoon import manifest as manifest_mod
 from mcptoon import skills as skills_mod
 
 
-def _wire(monkeypatch, tmp_path, *, index_n, live_n):
+def _stub_index(monkeypatch, n):
+    monkeypatch.setattr(skills_mod, "load_index",
+                        lambda: {"skills": [{"slug": f"s{i}"} for i in range(n)]})
+
+
+def _wire(monkeypatch, tmp_path, *, index_n, live_n, repaired_n=None):
+    """Wire `_cmd_status` to fake counts; `repaired_n` models a successful rebuild."""
     monkeypatch.setattr(manifest_mod, "get_manifest", lambda use_cache=True: {})
     monkeypatch.setattr(cfg, "_settings_file", lambda: tmp_path / "settings.json")
     monkeypatch.setattr(cfg, "list_servers", lambda: [])
     monkeypatch.setattr(cli, "_gateway_wired_in", lambda: False)
     monkeypatch.setattr(bench_mod, "_tokenizer",
                         lambda: (lambda s: len(s), "tiktoken cl100k_base", True))
-    monkeypatch.setattr(skills_mod, "load_index",
-                        lambda: {"skills": [{"slug": f"s{i}"} for i in range(index_n)]})
+    _stub_index(monkeypatch, index_n)
     monkeypatch.setattr(skills_mod, "_load_skill_token_cache",
                         lambda: {"figures": {"count": live_n}})
+
+    def _ensure(verbose=False):
+        if repaired_n is None:
+            return False
+        _stub_index(monkeypatch, repaired_n)
+        return True
+
+    monkeypatch.setattr(skills_mod, "ensure_index", _ensure)
 
 
 def _status_out():
@@ -51,7 +68,26 @@ def _status_out():
     return buf.getvalue()
 
 
-def test_stale_index_is_flagged_with_the_fix(monkeypatch, tmp_path):
+def _status_json():
+    import json
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        cli._cmd_status([], fmt="json")
+    return json.loads(buf.getvalue())
+
+
+def test_lagging_index_is_repaired_before_the_row_prints(monkeypatch, tmp_path):
+    _wire(monkeypatch, tmp_path, index_n=464, live_n=469, repaired_n=469)
+    out = _status_out()
+    assert "469" in out, out
+    assert "464" not in out, out
+    assert "may be stale" not in out, out
+    assert "mcptoon skills index" not in out, out
+
+
+def test_caveat_survives_when_the_rebuild_cannot_run(monkeypatch, tmp_path):
+    # Read-only home / scan error: the index really is behind and nothing fixed
+    # it, so naming the command is still the honest thing to do.
     _wire(monkeypatch, tmp_path, index_n=464, live_n=469)
     out = _status_out()
     assert "464" in out
@@ -67,26 +103,19 @@ def test_no_hint_when_counts_agree(monkeypatch, tmp_path):
     assert "stale" not in out, out
 
 
-def _status_json():
-    import json
-    buf = io.StringIO()
-    with redirect_stdout(buf):
-        cli._cmd_status([], fmt="json")
-    return json.loads(buf.getvalue())
+def test_json_reports_the_repaired_count_and_no_stale_flag(monkeypatch, tmp_path):
+    # A script reading --json needs the number `status` now prints, not the one
+    # the index held before the repair.
+    _wire(monkeypatch, tmp_path, index_n=464, live_n=469, repaired_n=469)
+    data = _status_json()
+    assert data["skills"] == 469
+    assert data["skills_live"] == 469
+    assert data["skills_stale"] is False
 
 
-def test_json_exposes_skills_live_and_stale_flag(monkeypatch, tmp_path):
-    # The human view warns "index may be stale"; a script reading --json needs the
-    # same signal, or it trusts a stale count. index 464 < live 469 -> stale True.
+def test_json_keeps_the_stale_flag_when_the_rebuild_failed(monkeypatch, tmp_path):
     _wire(monkeypatch, tmp_path, index_n=464, live_n=469)
     data = _status_json()
     assert data["skills"] == 464
     assert data["skills_live"] == 469
     assert data["skills_stale"] is True
-
-
-def test_json_stale_is_false_when_counts_agree(monkeypatch, tmp_path):
-    _wire(monkeypatch, tmp_path, index_n=469, live_n=469)
-    data = _status_json()
-    assert data["skills_stale"] is False
-

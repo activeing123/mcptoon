@@ -93,6 +93,17 @@ def test_help_matches_the_command_dash_dash_help_route():
         "the two documented routes to a command's help must agree"
 
 
+def test_help_with_a_question_names_the_mismatch_and_points_at_the_routers():
+    """`mcptoon help "how do I ship a release"` used to answer something else,
+    silently (found 2026-12-06). The fix is a signpost, not a fourth router."""
+    out, err, code = _run(["help", "how do I ship a release"])
+    assert "no command named" in err, err
+    for surface in ("mcptoon search", "docs resolve", "skills resolve"):
+        assert surface in err, (surface, err)
+    # It still falls back to the global page, so nothing is hidden from the reader.
+    assert "one gateway for all your MCP tools" in out
+
+
 # ── --version --json ─────────────────────────────────────────────────────────
 
 def test_version_json_is_structured():

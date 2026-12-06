@@ -319,7 +319,9 @@ def explain_error(raw: str) -> tuple[str, str]:
             "the server started but never answered",
             "It is probably waiting for something: a login, a first-run download, "
             "or a prompt on a terminal it does not have. Run it once by hand to see "
-            "what it wants.",
+            "what it wants. If it turns out to be merely slow, raise the cap with "
+            "MCPTOON_CALL_TIMEOUT — the client now says so on the error itself when "
+            "the deadline that fired was the default one.",
         )
     if "process_died" in low or "exited" in low or "brokenpipe" in low:
         return (

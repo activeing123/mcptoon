@@ -453,6 +453,11 @@ def activity_summary() -> dict:
         "ok_count": ok_count,
         "fail_count": fail_count,
         "slow_count": slow_count,
+        # How many calls actually carried a duration. 815 of the 1,288 calls in this
+        # machine's ledger are mcptoon's own tools and record no `ms`, so "150 slow"
+        # without this denominator read as 150/1,288 (12%) when it was 150/463 (32%).
+        # Every latency figure below is computed over this smaller sample.
+        "timed_count": ms_count,
         "avg_ms": int(ms_total / ms_count) if ms_count else None,
         # Percentiles: the mean hides a long tail — one 8s call among ninety 20ms
         # calls barely moves it, yet it is the call the user remembers. p50 says

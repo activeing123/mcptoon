@@ -791,10 +791,30 @@ class MCPClient:
                     "PROCESS_DIED",
                     f"MCP server process exited (rc={self._proc.returncode}) "
                     f"without answering request id {rid}. stderr: {stderr}") from None
+            # Name the escape hatch in the failure itself. Measured 2026-12-03 on
+            # this machine: a ComfyUI image tool answered at 31,937ms against the
+            # 30s default, so the call was killed one second short of working.
+            # The cap has been configurable (MCPTOON_CALL_TIMEOUT) since 0.7.x,
+            # but nothing in the error mentioned it — the ledger recorded a bare
+            # "server went silent", which reads like a dead server, not a slow
+            # one. Only added when the deadline is the default: an explicit
+            # per-call or per-server timeout was chosen on purpose, so advising a
+            # wider one there would be advice the caller already rejected — and
+            # worse, "default 30s" would be a lie when the cap in force is 120.
+            # Comparing the deadline itself (not just the argument) catches the
+            # per-server `timeout` in config, which reaches here as
+            # self._timeout with no argument at all.
+            _hint = ""
+            _cap_is_default = (deadline is not None
+                               and float(deadline) == float(_DEFAULT_CALL_TIMEOUT))
+            if (_cap_is_default and timeout is None
+                    and not os.environ.get("MCPTOON_CALL_TIMEOUT")):
+                _hint = (f" — if it is merely slow, raise the cap: "
+                         f"MCPTOON_CALL_TIMEOUT=120 (default {_DEFAULT_CALL_TIMEOUT}s)")
             raise MCPError(
                 "RESPONSE_TIMEOUT",
                 f"no JSON-RPC response for request id {rid} "
-                f"within {deadline}s (server went silent)",
+                f"within {deadline}s (server went silent){_hint}",
                 retry=False,
             ) from None
 

@@ -1020,10 +1020,29 @@ def _run(state: dict) -> None:
         # `mcptoon help <command>` shows that command's own page, exactly like
         # `mcptoon <command> --help`. It used to ignore the argument and always
         # print the global page, so the two documented routes to a command's help
-        # disagreed (reported 2026-10-17). No argument (or an unknown one) still
-        # prints the global reference — `_print_command_help` falls back for us.
-        if rest and rest[0].lower() not in ("help", "-h", "--help"):
-            _print_command_help(rest[0].lower())
+        # disagreed (reported 2026-10-17). No argument still prints the global
+        # reference. An argument that names no command used to fall back to the
+        # global page *silently* — you asked `mcptoon help "how do I ship a
+        # release"` and got an unrelated answer with no acknowledgement. Name the
+        # mismatch, then point at the surfaces that do answer questions: `search`
+        # (tools), `docs resolve` (this repo), `skills resolve` (this machine).
+        # A fourth router over the same catalog would be a new thing to keep in
+        # sync, and those three already split the job by domain.
+        target = rest[0].lower() if rest else ""
+        if target and target not in ("help", "-h", "--help"):
+            if _command_usage(target):
+                _print_command_help(target)
+            else:
+                print(f"mcptoon help: no command named {rest[0]!r} — "
+                      "showing the global page.", file=sys.stderr)
+                print("  For a question rather than a command:", file=sys.stderr)
+                print(f'    mcptoon search "{rest[0]}"            # tools, by keyword',
+                      file=sys.stderr)
+                print(f'    mcptoon docs resolve "{rest[0]}"      # this repo\'s docs',
+                      file=sys.stderr)
+                print(f'    mcptoon skills resolve "{rest[0]}"    # skills on this machine',
+                      file=sys.stderr)
+                _print_help()
         else:
             _print_help()
     else:
@@ -3499,8 +3518,17 @@ def _cmd_usage(_rest, fmt, head_n=0, max_chars=0, full=False):
         # On a machine that has not routed anything yet, "0/0" reads as a broken
         # metric rather than an empty one. Show a dash until there is a call to
         # divide by. (2026-09-26 polish pass.)
+        # The denominator is the capped window, not the lifetime count — the two
+        # diverge after the 1,000th call (`usage.py`'s docstring spells this out),
+        # so "Total calls: 1,287" followed by "992/1000" looked like a bug. Name
+        # the window whenever it is the smaller number.
         rate = stats.get("success_rate") or ""
-        print(f"Success rate: {rate}" if calls else "Success rate: —")
+        window = int(stats.get("window_calls") or 0)
+        if calls:
+            suffix = f" (last {window:,} calls)" if window and window < calls else ""
+            print(f"Success rate: {rate}{suffix}")
+        else:
+            print("Success rate: —")
         print(f"Tokens (est): {stats['total_tokens_est']}")
         # `usage` only knows *result* tokens and call counts — it never named what
         # a CLI call keeps out of context, which is the CLI user's real saving. Add
@@ -3883,7 +3911,18 @@ def _cmd_activity(rest, fmt, head_n=0, max_chars=0, full=False):
         slow_c = summary.get("slow_count", 0)
         avg_ms = summary.get("avg_ms")
         if avg_ms is not None:
-            slow_tail = f"  ·  {slow_c} slow (>{_SLOW_CALL_MS} ms)" if slow_c else ""
+            # Name the denominator: the latency figures are computed over timed
+            # calls only, and on this machine that is fewer than half the ledger
+            # (the gateway's own tools record no duration). "150 slow" alone read
+            # as 150/1,288 (12%) when it was 150/463 (32%).
+            timed = int(summary.get("timed_count") or 0)
+            if slow_c and timed:
+                slow_tail = (f"  ·  {slow_c} slow of {timed} timed"
+                             f" ({slow_c / timed * 100:.0f}%)")
+            elif timed:
+                slow_tail = f"  ·  0 slow of {timed} timed"
+            else:
+                slow_tail = ""
             print(f"  Latency         : avg {avg_ms:,} ms{slow_tail}")
             # p50/p90: the mean hides a long tail; these say what a typical and a
             # bad call cost. Only shown when there are timed calls to measure.
@@ -3891,6 +3930,10 @@ def _cmd_activity(rest, fmt, head_n=0, max_chars=0, full=False):
             p90 = summary.get("p90_ms")
             if p50 is not None and p90 is not None:
                 print(f"                    p50 {p50:,} ms  ·  p90 {p90:,} ms")
+            untimed = n - timed
+            if untimed > 0:
+                print(f"                    {timed} of {n} calls timed"
+                      f" ({untimed} untimed, e.g. mcptoon's own tools)")
         last_ts = summary.get("last_ts")
         when = (time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(last_ts))
                 if isinstance(last_ts, (int, float)) else "—")
@@ -4763,29 +4806,53 @@ def _cmd_status(_rest, fmt):
     # the filesystem. Absent index → no row, never a guessed 0.
     try:
         from . import skills as skills_mod
-        _entries = skills_mod.load_index().get("skills") or []
-        n_skills = len(_entries) or None
+    except Exception:
+        skills_mod = None
+
+    def _skills_counts():
         # Named, because this number is not the skill count: the index carries
         # alias cards (one skill under several names) and is recursive, so it
         # runs higher than the top-level dirs `skills doctor` reports. All of
         # them are right; unlabelled they just look wrong (issue #40).
-        n_alias = sum(1 for s in _entries if s.get("alias_of"))
-    except Exception:
-        n_skills = None
-        n_alias = 0
-    # The index snapshot can lag the live catalog: `status` reads the built index
-    # (no filesystem walk — a status command must stay cheap), while `bench` and
-    # the footer re-measure live. Reported 2026-10-17: status said 464 while the
-    # footer said 469, with no hint which was current. Read the footer's cached
-    # live count (a tiny sidecar, no walk) and flag when the index is behind, so
-    # the two numbers can never disagree silently.
-    skills_live = None
-    if n_skills:
+        _entries = skills_mod.load_index().get("skills") or []
+        _n = len(_entries) or None
+        _alias = sum(1 for s in _entries if s.get("alias_of"))
+        # The index snapshot can lag the live catalog: `status` reads the built
+        # index (no filesystem walk — a status command must stay cheap), while
+        # `bench` and the footer re-measure live. Reported 2026-10-17: status
+        # said 464 while the footer said 469, with no hint which was current.
+        # Read the footer's cached live count (a tiny sidecar, no walk) so the
+        # two numbers cannot disagree silently.
+        _live = None
+        if _n:
+            try:
+                _figs = skills_mod._load_skill_token_cache().get("figures") or {}
+                _live = int(_figs.get("count") or 0) or None
+            except Exception:
+                _live = None
+        return _n, _alias, _live
+
+    if skills_mod is not None:
         try:
-            _figs = skills_mod._load_skill_token_cache().get("figures") or {}
-            skills_live = int(_figs.get("count") or 0) or None
+            n_skills, n_alias, skills_live = _skills_counts()
         except Exception:
-            skills_live = None
+            n_skills, n_alias, skills_live = None, 0, None
+    else:
+        n_skills, n_alias, skills_live = None, 0, None
+
+    # When the two disagree, repair instead of instructing. Telling the reader
+    # "index may be stale, run `mcptoon skills index`" made them run a second
+    # command to learn the number this one was asked for, and the copy in between
+    # (`mcptoon status` on 2026-12-06: 592 index entries vs "live catalog has 621")
+    # reads like a bug even when nothing is broken. `ensure_index` rebuilds only
+    # when a skill actually changed under the index (catalog_signature), so a
+    # machine whose counts agree never pays for this — and the walk is stat-only.
+    if n_skills and skills_live and skills_live > n_skills and skills_mod is not None:
+        try:
+            if skills_mod.ensure_index(verbose=True):
+                n_skills, n_alias, skills_live = _skills_counts()
+        except Exception:
+            pass
 
     # The presence answer: is mcptoon being used at all, and by which agent?
     # Read off the activity ledger (who/when), never the counter (how many). A

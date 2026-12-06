@@ -110,14 +110,18 @@ To see the exact pair behind any figure, run `mcptoon report` or
 
 `status` reads the built skills **index** (fast, no filesystem walk); the footer
 and `bench` re-measure the **live** catalog. When the index is behind, `status`
-now says so:
+now rebuilds it before printing and shows the repaired figure:
 
 ```
-  Skills in catalog  : 464 (recursive, deduped)  [skills index]
-                       (live catalog has 469 — index may be stale, run `mcptoon skills index`)
+  Skills in catalog  : 469 (recursive, deduped)  [skills index]
 ```
 
-Run `mcptoon skills index` to rebuild it. The counts then agree.
+The rebuild only fires when a skill actually changed under the index
+(`catalog_signature` — paths, sizes, mtimes), so a machine where the two counts
+agree pays nothing for this. Only when the rebuild cannot run — a read-only home,
+a scan error — does `status` fall back to the older shape, index figure plus
+`(live catalog has 469 — index may be stale, run \`mcptoon skills index\`)`, and
+there the command is genuinely the fix.
 
 ---
 
