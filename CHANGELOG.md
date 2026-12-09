@@ -5,6 +5,127 @@ All notable changes to mcptoon will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.46] - 2026-12-09
+
+**The default install now reaches the state it was built for, and the tool stops
+claiming success where it has failed.** Two audits over the first-run path found
+twelve places where mcptoon told the user something that was not true — a warning
+followed by "All good", a recommendation pointing at a command that could not
+work, a failed install exiting 0. All twelve are fixed here, and the one open
+question in the consent rule is closed.
+
+### Changed
+
+- **The takeover question is now asked once per machine and the answer is
+  remembered.** `CONTEXT.md` required a subtraction to be "confirmed once" but
+  never said what a caller with **no terminal** means — and that is the normal
+  install path, because the README recommends letting an agent run `quickstart`
+  and an agent's stdin is never a tty. The old reading ("never ask, never take
+  over") therefore delivered, every time, the one state that costs *more* per
+  turn than not installing: the full catalog **plus** the gateway (~39,500
+  tokens/turn instead of ~2,607 on a 12-server catalog).
+
+  The rule now, recorded in `CONTEXT.md` and implemented as
+  `takeover-consent.json` (`accepted` / `declined`):
+
+  - no marker + non-interactive → take over once, list what it removes, name the
+    undo, record `accepted`
+  - no marker + interactive → ask `[Y/n]` as before, record the answer
+  - marker `declined` → never ask, never take over
+  - `--yes` / `--takeover` → take over, record `accepted`
+  - `--no-self` / `MCPTOON_NO_TAKEOVER_OFFER` → record `declined`, act on it
+  - **EOF / Ctrl-C → record nothing**: "no answer" is not "answered no"
+
+  That last line is load-bearing. Windows reports a piped stdin as a tty, so a
+  scripted run reaches the prompt and raises `EOFError`; recording `declined`
+  there would turn one piped run into a permanent refusal the user never gave.
+
+  Nothing about the safety rails moved: the subtraction is still listed before it
+  happens, `mcptoon restore` still puts the servers back byte-for-byte, and an
+  explicit refusal is still honoured forever.
+
+### Fixed
+
+- **`doctor` no longer says "All good!" about an install that saves nothing.**
+  In `serve-alongside` it printed `! Mode: serve-alongside … nothing is saved
+  yet` and then `All good! ✓` three lines later — a reader keeps the last line.
+  The summary now states what passed, what is not saved, and the one command
+  that closes the gap. `serve`/`cli` keep the plain summary; the GitHub-star
+  hint is suppressed in the no-saving state.
+
+- **`doctor --strict` exits 2 when the install is healthy but saving nothing.**
+  Opt-in, because plain `doctor` already has a contract (exit 1 = a server is
+  broken) and `mcptoon doctor && deploy` is a real pattern. Exit 2 rather than 1
+  keeps the two failures apart, since the fixes differ (inspect a server vs run
+  `sync --takeover`). `--json` gained `saving` and `savings_gap`, because `ok`
+  cannot express this state: every server can answer while the saving is zero.
+
+- **`discover` reads Claude Code's `.claude.json`.** `sync` had always written to
+  it, so this was a one-way door: measured on this machine, Claude Code held 19
+  servers and Claude Desktop 15, while `mcptoon import` reported "Found 13". The
+  four that lived only in `.claude.json` were invisible. Adds
+  `_scan_claude_code` (global + project-scoped, namespaced so a project entry
+  cannot shadow a global one), registers it in `auto_discover` and as
+  `import --from claude-code`, and accepts both `type: http` (Claude Code's
+  spelling) and bare `{"url": ...}` rows, which used to fall through to the stdio
+  branch and vanish.
+
+- **`quickstart --yes` actually works.** It was in the accepted flag set but the
+  takeover offer never read it, so a scripted install printed a warning it could
+  not act on.
+
+- **Six paths that failed and exited 0**, found by an audit of `install` and
+  `serve`:
+
+  - `install --npm` / `--pip` failure exited 0. Reproduced: installing a
+    nonexistent package printed the `VERIFY_FAILED` envelope and exited 0, while
+    the by-name path has always exited 1 for the same shape.
+  - A registry miss printed "No MCP server found" **with** a cross and exited 0;
+    the `--search` path printed the same sentence **without** a cross and exited
+    1.
+  - `install --remove <missing>` swallowed `NOT_FOUND` and exited 0, while the
+    standalone `remove` exits 1 for the identical state.
+  - `--dry` was accepted on every install path but honoured only for `--pack`,
+    so `install x --npm p --dry` really installed while the user believed they
+    were previewing. It now refuses loudly (exit 2) where it is not implemented.
+  - `--install-autostart` registers a *foreground* serve, which never writes the
+    pid file that `--status` and `--stop` read, so both reported "not running"
+    while the process was listening — and exited 0. A new
+    `_autostart_registered()` asks the OS instead.
+  - `--uninstall-autostart` collapsed "nothing to remove" and "removal failed"
+    into one sentence and exit 0 — a silently failed undo.
+
+- **Recommendations that pointed at commands which could not deliver:**
+
+  - The status-bar tag for `direct` said `direct→sync`; bare `mcptoon sync` does
+    not write the gateway entry (`include_self` defaults off), so typing the tag
+    verbatim left the machine saving nothing. Now `direct→sync --self`.
+  - `recommend()` told a `direct` machine to run `sync --self` and promised
+    "zero-config, saves now". `--self` mounts the gateway *alongside* the direct
+    entries a `direct` machine has by definition, which the next `detect()` reads
+    as `serve-alongside` — the state the same module calls "not saving yet". Now
+    recommends `sync --takeover --yes`.
+  - `sync --takeover` refused on a non-tty stdin and then exited 0 — precisely
+    the caller `mode.py` sends there. Now exits 2.
+  - `skills add` ended with "run `mcptoon skills sync`", which refuses the view
+    folder it just wrote to. It now prints the source explicitly.
+  - `skills sync` printed `⚠ {error}` for each failed action and exited 0, so a
+    script read "published" while the skill was missing from that agent's folder.
+
+- **`statusline` and `footer` now agree about the same machine.** On a
+  `serve-alongside` machine the badge printed "not taken over … no saving" while
+  the footer printed "CLI route · saves N/turn" — for the same reader. The footer
+  has consulted `caller_can_shell()` since 2026-11-11 (a shell reader is already
+  on the cheapest route; the "not saving" verdict is about the *other* hosts);
+  the badge never did.
+
+- **`restore` says what the undo actually did.** It ended with "Re-run `mcptoon
+  quickstart`", which reads as a neutral state; it is the most expensive one.
+
+- **The program's own surfaces recommend `quickstart --yes`**, not just the docs:
+  `quickstart --help`, the `--dry` epilogue, the welcome screen's discovery row
+  and `demo`'s next-steps block.
+
 ## [0.8.45] - 2026-12-06
 
 ### Fixed
