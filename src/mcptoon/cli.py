@@ -6704,6 +6704,17 @@ def _cmd_install(rest, fmt, full=False, head_n=0, max_chars=0):
         _cmd_install_pack(pack_name, dry_run=dry_run, fmt=fmt, list_only=do_packs)
         return
 
+    # `--dry` is implemented for `--pack` only. It used to be accepted
+    # everywhere and silently ignored, so `mcptoon install x --npm pkg --dry`
+    # really installed the server while the user believed they were previewing
+    # (measured 2026-12-09). A flag that claims "don't write" and then writes is
+    # worse than a flag that is not offered: fail loudly instead.
+    if dry_run:
+        print("  mcptoon install --dry is only implemented for --pack / --packs.")
+        print("  Nothing was installed.")
+        print("  To preview a registry match: mcptoon install --search <keyword>")
+        sys.exit(2)
+
     if do_list:
         from .installer import list_installed
         result = list_installed()
@@ -6731,6 +6742,14 @@ def _cmd_install(rest, fmt, full=False, head_n=0, max_chars=0):
                 pass
         _render_result(result, fmt, head_n, max_chars, full, True,
                        server="install", tool="remove")
+        # `remove_installed` returns make_error("NOT_FOUND") when the server was
+        # never there (installer.py:774-775). Swallowing it made
+        # `install --remove missing` exit 0 while the standalone `remove`
+        # command exits 1 for the identical state ("A miss is an error, not a
+        # no-op"). Same rule, both doors.
+        from .errors import is_error
+        if is_error(result):
+            sys.exit(1)
         return
 
     # mcptoon install --search <keyword>  → list matches, install nothing
@@ -6776,6 +6795,14 @@ def _cmd_install(rest, fmt, full=False, head_n=0, max_chars=0):
         result = install_npm(npm_pkg, server_name)
         _render_result(result, fmt, head_n, max_chars, full, True,
                        server="install", tool="npm")
+        # A failed install is a failure. This path used to `return` straight
+        # after rendering, so `mcptoon install x --npm <bad-package>` printed
+        # the VERIFY_FAILED envelope and exited 0 — measured 2026-12-09 against
+        # a nonexistent package. The by-name path below has always exited 1 for
+        # the same shape; one command must not report success two ways.
+        from .errors import is_error
+        if is_error(result):
+            sys.exit(1)
         _post_install_mode_hint(fmt)
         return
 
@@ -6784,6 +6811,9 @@ def _cmd_install(rest, fmt, full=False, head_n=0, max_chars=0):
         result = install_pip(pip_pkg, server_name)
         _render_result(result, fmt, head_n, max_chars, full, True,
                        server="install", tool="pip")
+        from .errors import is_error
+        if is_error(result):
+            sys.exit(1)
         _post_install_mode_hint(fmt)
         return
 
@@ -6800,7 +6830,11 @@ def _cmd_install(rest, fmt, full=False, head_n=0, max_chars=0):
             print(f"  ❌ No MCP server found matching '{server_name}'.")
             print(f"  Search wider: mcptoon install --search <keyword>")
             print(f"  Or install directly: mcptoon install {server_name} --npm <package>")
-            return
+            # A miss is an error, not a no-op — the same rule the `--search`
+            # path (below) and the standalone `remove` command already follow.
+            # Measured 2026-12-09: this printed ❌ and exited 0, while the
+            # `--search` path printed the same sentence without ❌ and exited 1.
+            sys.exit(1)
         # If multiple results, show them
         if len(results) > 1:
             print(f"  Found {len(results)} servers matching '{server_name}':")

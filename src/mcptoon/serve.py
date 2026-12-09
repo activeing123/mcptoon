@@ -1775,8 +1775,20 @@ def _uninstall_autostart() -> int:
         res = subprocess.run(["schtasks", "/Delete", "/TN", _AUTOSTART_TASK, "/F"],
                              capture_output=True, text=True, encoding="utf-8")
         if res.returncode != 0:
-            print(f"  no autostart task to remove (or removal failed): "
-                  f"{res.stderr.strip() or res.stdout.strip()}")
+            # "There was nothing there" and "the removal failed" are different
+            # facts that used to share one sentence and one exit code 0, so a
+            # failed undo looked like a successful no-op (measured 2026-12-09).
+            # Ask the OS which one it was: still registered ⇒ the delete really
+            # failed, and an undo that silently did nothing is the one outcome
+            # this command must never produce.
+            if _autostart_registered():
+                print("  ✗ could not remove the autostart task "
+                      f"'{_AUTOSTART_TASK}': "
+                      f"{res.stderr.strip() or res.stdout.strip()}")
+                print("    It is still registered and will run at next logon.")
+                print(f"    Remove it by hand: schtasks /Delete /TN {_AUTOSTART_TASK} /F")
+                return 1
+            print(f"  no autostart task to remove ('{_AUTOSTART_TASK}' is not registered).")
             return 0
         launcher = _bg_paths()[0].parent / "serve-autostart.cmd"
         try:
@@ -1799,10 +1811,46 @@ def _uninstall_autostart() -> int:
     return 0
 
 
+def _autostart_registered() -> bool:
+    """Whether a login-time autostart entry exists for serve.
+
+    Needed because `--install-autostart` deliberately registers a *foreground*
+    serve (see `_autostart_command`), which never writes the pid file that
+    `--status` and `--stop` read. So after a successful autostart install the
+    process really is listening, while `mcptoon serve --status` reported "not
+    running in the background" and `--stop` said "nothing to stop" — both exit
+    0 (measured 2026-12-09). Asking the OS instead of the pid file is the only
+    way those two commands can see an autostart instance.
+
+    Best-effort and read-only: any failure reads as "not registered", which is
+    the same answer the old code always gave.
+    """
+    if os.name == "nt":
+        try:
+            res = subprocess.run(
+                ["schtasks", "/Query", "/TN", _AUTOSTART_TASK],
+                capture_output=True, text=True, encoding="utf-8", errors="replace",
+                check=False,
+            )
+        except Exception:
+            return False
+        return res.returncode == 0
+    return (Path.home() / ".config" / "systemd" / "user"
+            / f"{_AUTOSTART_TASK}.service").exists()
+
+
 def _background_status() -> int:
     pid_file, log_file = _bg_paths()
     pid = _read_pid()
     if not pid:
+        # An autostart entry runs serve without --background, so it has no pid
+        # file. Saying "not running" to a user who just installed autostart is
+        # the defect; name what is actually true and how to stop it.
+        if _autostart_registered():
+            print(f"  mcptoon serve is running via autostart (task '{_AUTOSTART_TASK}'),")
+            print("  not as a --background instance — there is no pid file for it.")
+            print("  Stop it with: mcptoon serve --uninstall-autostart")
+            return 0
         print("  mcptoon serve is not running in the background.")
         return 0
     print(f"  mcptoon serve is running (pid {pid}).")
@@ -1822,6 +1870,14 @@ def _background_stop() -> int:
     pid_file, _ = _bg_paths()
     pid = _read_pid()
     if not pid:
+        # Same asymmetry as `_background_status`: an autostart serve has no pid
+        # file, so "nothing to stop" was false. Point at the door that does
+        # remove it rather than pretending there is nothing there.
+        if _autostart_registered():
+            print(f"  mcptoon serve is running via autostart (task '{_AUTOSTART_TASK}')")
+            print("  and has no pid file — `--stop` cannot kill it.")
+            print("  Remove the autostart entry with: mcptoon serve --uninstall-autostart")
+            return 1
         print("  mcptoon serve is not running in the background — nothing to stop.")
         return 0
     try:

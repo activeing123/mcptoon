@@ -436,3 +436,86 @@ class TestRestoreSaysWhatItCosts:
             "restore must say the machine is back to loading the full catalog")
         assert "quickstart --yes" in src, (
             "the way back on must be the form that works from a script")
+
+
+class TestFailedOperationsExitNonZero:
+    """A command that failed must not exit 0 (audited 2026-12-09).
+
+    Six defects of this shape were found in one pass over `_cmd_install` and
+    `_cmd_serve`. They are one bug wearing different clothes: the code renders
+    an error and then returns normally, so a script or an agent reads success.
+    Two of them were reproduced against a real command before being fixed.
+    """
+
+    def test_install_npm_failure_exits_1(self):
+        # Reproduced: `install testfail --npm <nonexistent>` printed the
+        # VERIFY_FAILED envelope and exited 0.
+        src = inspect.getsource(cli_mod._cmd_install)
+        npm_branch = src.split("if npm_pkg:", 1)[1].split("if pip_pkg:", 1)[0]
+        assert "is_error(result)" in npm_branch and "sys.exit(1)" in npm_branch, (
+            "the --npm branch must exit non-zero when the install failed")
+
+    def test_install_pip_failure_exits_1(self):
+        src = inspect.getsource(cli_mod._cmd_install)
+        pip_branch = src.split("if pip_pkg:", 1)[1].split("if server_name and", 1)[0]
+        assert "is_error(result)" in pip_branch and "sys.exit(1)" in pip_branch
+
+    def test_install_remove_failure_exits_1(self):
+        # `remove_installed` returns NOT_FOUND; the standalone `remove`
+        # command already exits 1 for the identical state.
+        src = inspect.getsource(cli_mod._cmd_install)
+        remove_branch = src.split("if do_remove:", 1)[1].split("if do_search:", 1)[0]
+        assert "is_error(result)" in remove_branch and "sys.exit(1)" in remove_branch
+
+    def test_install_name_miss_exits_1(self):
+        # The same sentence ("No MCP server found") used to exit 0 with a ❌ on
+        # one path and 1 without it on another.
+        src = inspect.getsource(cli_mod._cmd_install)
+        miss = src.split("No MCP server found matching", 1)[1][:400]
+        assert "sys.exit(1)" in miss, (
+            "a registry miss must exit non-zero, like the --search path does")
+
+    def test_install_dry_is_rejected_where_it_is_not_implemented(self):
+        # `--dry` was accepted for every install path but only honoured for
+        # --pack, so `install x --npm p --dry` really installed while the user
+        # believed they were previewing.
+        src = inspect.getsource(cli_mod._cmd_install)
+        assert "only implemented for --pack" in src
+        assert "sys.exit(2)" in src, (
+            "an unimplemented --dry must fail loudly, never install silently")
+
+
+class TestServeStatusSeesAutostart:
+    """`--install-autostart` runs a foreground serve with no pid file.
+
+    So `--status` and `--stop`, which read the pid file, both said "not
+    running" while the process was in fact listening — and exited 0.
+    """
+
+    def test_autostart_probe_exists(self):
+        from mcptoon import serve as serve_mod
+        assert hasattr(serve_mod, "_autostart_registered"), (
+            "status/stop need a way to see an autostart instance")
+
+    def test_status_names_autostart_instead_of_denying_it(self):
+        from mcptoon import serve as serve_mod
+        src = inspect.getsource(serve_mod._background_status)
+        assert "_autostart_registered" in src
+        assert "via autostart" in src
+
+    def test_stop_points_at_the_door_that_works(self):
+        from mcptoon import serve as serve_mod
+        src = inspect.getsource(serve_mod._background_stop)
+        assert "_autostart_registered" in src
+        assert "--uninstall-autostart" in src
+        # And it must not report success for something it did not stop.
+        stop_src = src.split("if _autostart_registered():", 1)[1][:300]
+        assert "return 1" in stop_src
+
+    def test_uninstall_distinguishes_missing_from_failed(self):
+        from mcptoon import serve as serve_mod
+        src = inspect.getsource(serve_mod._uninstall_autostart)
+        assert "_autostart_registered" in src, (
+            "a failed removal must be told apart from nothing-to-remove")
+        assert "still registered" in src
+        assert "return 1" in src
