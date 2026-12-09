@@ -88,7 +88,14 @@ def test_direct_without_shell_recommends_serve_and_asks_to_confirm():
     # the caller must confirm before telling a shell-capable host to stay on serve.
     assert r["recommended"] == "serve"
     assert r["needs_confirm"] is True
-    assert "sync --self" in r["one_action"]
+    # `--takeover`, not bare `--self` (changed 2026-12-09). `--self` only mounts
+    # the gateway *alongside* the direct entries that a `direct` machine has by
+    # definition, so the very next detect() reads `serve-alongside` — the state
+    # this module calls "not saving yet". Recommending it promised "saves now"
+    # and delivered one state short of it.
+    assert "sync --takeover" in r["one_action"]
+    assert "--yes" in r["one_action"], (
+        "the recommended form must work from a non-interactive shell")
 
 
 def test_empty_recommends_quickstart():

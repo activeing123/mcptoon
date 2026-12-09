@@ -3,6 +3,8 @@ import json
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
+
 
 from mcptoon.sync import (
     _mcptoon_to_agent_format,
@@ -766,7 +768,14 @@ class TestTakeoverConsent:
                   "exists": True}]), \
              patch.object(sync_mod, "load_config", return_value=self._CFG), \
              patch.object(cli.sys.stdin, "isatty", return_value=False):
-            cli._cmd_sync(["--takeover"], "auto")
+            # Refusing is not success (changed 2026-12-09). This is the exact
+            # path an agent hits — `mode.py` recommends `sync --takeover` to
+            # shell hosts, whose stdin is never a tty — and it used to exit 0,
+            # telling the caller the takeover happened when nothing was
+            # removed. 2 keeps it apart from a real error (1).
+            with pytest.raises(SystemExit) as exc:
+                cli._cmd_sync(["--takeover"], "auto")
+        assert exc.value.code == 2
         out = capsys.readouterr().out
         assert "Refusing" in out
         assert cfg.read_text() == before

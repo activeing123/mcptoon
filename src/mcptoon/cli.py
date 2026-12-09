@@ -7796,7 +7796,12 @@ def _cmd_sync(rest, fmt):
             if not sys.stdin.isatty():
                 print("  Refusing to remove entries without confirmation. Re-run with --yes.")
                 print("")
-                return
+                # Refusing is not success. This path is exactly what an agent
+                # hits — `mode.py` recommends `sync --takeover` to shell hosts,
+                # whose stdin is never a tty — so exiting 0 told the caller the
+                # takeover happened when nothing was removed (measured
+                # 2026-12-09). Exit 2 keeps it apart from a real error (1).
+                sys.exit(2)
             try:
                 answer = input("  Remove the entries above? [Y/n] ").strip().lower()
             except (EOFError, KeyboardInterrupt):

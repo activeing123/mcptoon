@@ -224,16 +224,21 @@ def _human(n) -> str:
 
 
 _MODE_TAG = {"serve": "serve", "serve-alongside": "serve→takeover",
-             "cli": "cli", "direct": "direct→sync", "empty": "no servers"}
+             "cli": "cli", "direct": "direct→sync --self", "empty": "no servers"}
 # The Chinese tags are short on purpose: a status bar counts a CJK glyph as two
 # columns, so these must stay tiny to keep the whole line within 80 columns.
-# `direct→sync` / `直连→sync` turns the bare "!" warning into the fix: a direct
-# machine is not saving, and the arrow names the one command that starts it.
+# `direct→sync --self` / `直连→sync --self` turns the bare "!" warning into the
+# fix: a direct machine is not saving, and the arrow names the one command that
+# starts it. It has to be `sync --self`, not `sync`: measured 2026-12-09, bare
+# `mcptoon sync` writes the servers but NOT the gateway entry (`include_self =
+# "--self" in rest`, default OFF), so a user who typed the tag verbatim stayed
+# in `direct` and kept saving nothing. A fix that does not fix is worse than a
+# warning.
 # `serve→takeover` / `serve→接管` is the same idea for the alongside state: the
 # gateway is wired but has not taken the upstream entries over, so it is not
 # saving yet and the fix is `mcptoon sync --takeover`.
 _MODE_TAG_ZH = {"serve": "serve", "serve-alongside": "serve→接管",
-                "cli": "CLI", "direct": "直连→sync", "empty": "无服务器"}
+                "cli": "CLI", "direct": "直连→sync --self", "empty": "无服务器"}
 
 
 def statusline(lng: str | None = None) -> str:
@@ -568,11 +573,21 @@ def recommend(lng: str | None = None, host: dict | None = None) -> dict:
                       if zh else
                       "You are in direct mode (saving nothing); you have a shell, so switch to `mcptoon call` (cheapest)")
         else:
-            reason = ("现在是直连（没在省）；先 `mcptoon sync --self` 接上 serve（零配置，立刻省）"
+            # `--self` alone wires the gateway *alongside* whatever direct
+            # entries already exist, which detect() then reads as
+            # `serve-alongside` — the state this same module calls "not saving
+            # yet" (measured 2026-12-09). Promising "saves now" and landing the
+            # user one state short is the defect; `--takeover` is the form that
+            # actually reaches `serve`.
+            reason = ("现在是直连（没在省）；跑 `mcptoon sync --takeover --yes` 接上并接管"
+                      "（一步到省；只想并存不接管用 `sync --self`）"
                       if zh else
-                      "You are in direct mode (saving nothing); run `mcptoon sync --self` to wire serve (zero-config, saves now)")
+                      "You are in direct mode (saving nothing); run "
+                      "`mcptoon sync --takeover --yes` to wire the gateway AND take the "
+                      "direct entries over (one step to saving; `sync --self` alone only "
+                      "mounts alongside and still saves nothing)")
         one_action = ("mcptoon call <server> <tool> '{...}'" if (shell and not needs_confirm)
-                      else "mcptoon sync --self")
+                      else "mcptoon sync --takeover --yes")
     elif mode == "serve-alongside":
         # Gateway is wired, but the upstream entries it manages are still listed
         # in some host configs, so those hosts keep loading every full schema and

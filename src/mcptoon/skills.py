@@ -2715,7 +2715,12 @@ def _cmd_skills_add(source: Path, name: str, desc: str, fmt: str) -> int:
         print(json.dumps({"added": name, "path": str(dest)}, ensure_ascii=False))
     else:
         print(f"added {name}\n  {dest / 'SKILL.md'}")
-        print("  next: write the body, then run `mcptoon skills sync` to publish it.")
+        # Name the source explicitly. Bare `mcptoon skills sync` derives its
+        # source from the default roots, which are agent *view* folders, and
+        # refuses them ("refusing to sync from a view") — so the old advice
+        # sent the user to a command guaranteed to fail (measured 2026-12-09).
+        print(f"  next: write the body, then publish it with:")
+        print(f"    mcptoon skills sync {dest.parent}")
     return 0
 
 
@@ -2936,6 +2941,18 @@ def _cmd_skills(rest: list[str], fmt: str, head_n: int = 0, max_chars: int = 0,
         report = sync_skills(source, views, strategy=strategy, dry_run=dry,
                              archive=archive, skills=catalog)
         _print_sync_report(report, fmt)
+        # A view that failed to write is a failed sync: the skill is not in that
+        # agent's folder, so that agent will not see it. The report already
+        # prints `⚠ {error}` per failed action, but the command exited 0, so a
+        # script or an agent read "published" (measured 2026-12-09). Exit 1 on
+        # any recorded error; a dry run records none, so previews stay 0.
+        try:
+            errors = [a for a in (report.get("actions") or [])
+                      if isinstance(a, dict) and a.get("error")]
+        except Exception:
+            errors = []
+        if errors:
+            sys.exit(1)
         return
 
     if action in ("add", "remove"):
