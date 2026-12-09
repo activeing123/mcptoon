@@ -111,7 +111,7 @@ def run_demo(args: list[str]):
     print("  🎉 mcptoon works! Next steps:")
     print("─" * 60)
     print()
-    print("    mcptoon quickstart     # Discover your existing MCP servers")
+    print("    mcptoon quickstart --yes   # Discover your MCP servers and take them over")
     print("    mcptoon sync            # Push this config to all your agents (Claude Desktop, Cursor, ...)")
     print("    mcptoon serve           # Run as agent-connected MCP server")
     print("    mcptoon manifest --slim     # names + params (8,282 vs 71,929 = -88.5%)")

@@ -320,8 +320,9 @@ def _rows_and_tail(facts: dict, skills: int | None, lng: str, stream,
         rows += [("先看效果" if zh else "See it",
                   "mcptoon demo",
                   "10 秒看省 token 效果，零配置" if zh else "zero-config, ~10s, see the saving"),
-                 ("下一步" if zh else "Next", "mcptoon quickstart",
-                  "自动发现本机 MCP 服务器" if zh else "find the servers already on this machine")]
+                 ("下一步" if zh else "Next", "mcptoon quickstart --yes",
+                  "自动发现本机 MCP 服务器并接管" if zh
+                  else "find the servers here and take them over")]
     rows += [
         ("撤销" if zh else "Undo", "mcptoon off",
          "从 agent 里拔掉网关" if zh else "unplug it from your agents"),

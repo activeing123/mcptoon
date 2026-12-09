@@ -296,3 +296,30 @@ class TestPreAnsweredTakeover:
              contextlib.redirect_stdout(buf):
             cli_mod._maybe_offer_takeover(["--yes"], "json")
         assert called == [] and buf.getvalue() == ""
+
+
+class TestTheProgramTellsTheUserAboutYes:
+    """Fixing the docs is not enough — the program's own surfaces must agree.
+
+    Measured 2026-12-09, right after README/skill moved to `quickstart --yes`:
+    `quickstart --help` did not list `--yes` at all, and `quickstart --dry`
+    ended with `mcptoon quickstart  # write config + celebrate`. Both are
+    places a user reads *before* typing, so the doc change was invisible on
+    the exact path it was meant to fix.
+    """
+
+    def test_help_lists_yes(self):
+        # `--help` renders the docstring, and `_command_flags` mines it for long
+        # options — so a missing `--yes` line means it is missing from both.
+        src = inspect.getsource(cli_mod._cmd_quickstart)
+        assert "--yes" in src, (
+            "quickstart --help reads the docstring; --yes must be documented there")
+        flags = cli_mod._command_flags("quickstart")
+        assert "--yes" in flags, f"--yes missing from the Options line: {flags}"
+
+    def test_dry_next_step_passes_yes(self):
+        # The --dry epilogue is the copy-me line. It must not send a reader back
+        # to the bare command that stops at the alongside mount.
+        src = inspect.getsource(cli_mod._cmd_quickstart)
+        assert "mcptoon quickstart --yes" in src, (
+            "the --dry Next-steps block must recommend --yes, not the bare command")

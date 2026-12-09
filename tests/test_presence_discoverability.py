@@ -80,8 +80,16 @@ def test_welcome_empty_state_demo_precedes_quickstart():
     rows, _ = welcome._rows_and_tail(
         {"servers": 0, "tools": 0}, 0, "en", io.StringIO(), "direct")
     cmds = [cmd for _label, cmd, _desc in rows]
-    assert "mcptoon demo" in cmds and "mcptoon quickstart" in cmds
-    assert cmds.index("mcptoon demo") < cmds.index("mcptoon quickstart")
+    # The discovery row carries `--yes` (2026-12-09): the welcome screen is the
+    # first thing a fresh install prints, so it must not send the reader to the
+    # bare command that stops at the alongside mount. Match the command, not the
+    # exact string, so the flag can change without this ordering test breaking.
+    assert "mcptoon demo" in cmds
+    discovery = [i for i, c in enumerate(cmds) if c.startswith("mcptoon quickstart")]
+    assert discovery, f"empty state must offer quickstart; rows were {cmds}"
+    assert cmds.index("mcptoon demo") < discovery[0]
+    assert cmds[discovery[0]].endswith("--yes"), (
+        "the welcome screen must recommend the pre-answered form")
 
 
 def test_welcome_with_servers_does_not_show_the_demo_row():

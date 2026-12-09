@@ -2704,6 +2704,7 @@ def _cmd_quickstart(rest, fmt="auto"):
         mcptoon quickstart --dry        # don't write config, just show
         mcptoon quickstart --no-self    # sync servers only, don't register the gateway
         mcptoon quickstart --takeover   # route servers through the gateway (scripted; no prompt)
+        mcptoon quickstart --yes        # pre-answer the takeover prompt (use this from an agent)
     """
     is_dry = "--dry" in rest
     include_self = "--no-self" not in rest
@@ -2950,7 +2951,11 @@ def _cmd_quickstart(rest, fmt="auto"):
         _post_onboard_mode_hint(fmt)
     else:
         print("Next steps (once you write the config):")
-        print("  mcptoon quickstart          # write config + celebrate")
+        # `--yes` here is not decoration: this is the line a --dry reader copies,
+        # and without it the copy stops at the alongside mount — the state that
+        # costs more per turn than not installing. Measured 2026-12-09: --dry
+        # ended on the bare command while every doc had already moved on.
+        print("  mcptoon quickstart --yes    # write config + take over (no prompt)")
         print("  mcptoon manifest --slim     # see all available tools")
         print("  mcptoon doctor              # check connectivity")
 
