@@ -3083,10 +3083,17 @@ def _maybe_offer_takeover(rest, fmt):
     of the whole action, not answers to the question.
     """
     if fmt != "auto" or "--dry" in rest or "--no-self" in rest:
+        # `--no-self` is the user saying "servers only, do not wire the gateway".
+        # That IS an answer to this question, so remember it — otherwise the next
+        # non-interactive run would take over against a stated preference.
+        if "--no-self" in rest and fmt == "auto" and "--dry" not in rest:
+            cfg.set_takeover_consent("declined")
         return
     # An explicit opt-out for scripted/CI onboarding: the offer is interactive by
     # nature and a caller that cannot answer should not see the warning at all.
+    # It is also a standing refusal, so record it.
     if os.environ.get("MCPTOON_NO_TAKEOVER_OFFER"):
+        cfg.set_takeover_consent("declined")
         return
     try:
         from .sync import takeover_plan
@@ -3103,6 +3110,22 @@ def _maybe_offer_takeover(rest, fmt):
     # record the subtraction will ever have.
     if "--yes" in rest:
         print("  Routing these through the gateway (--yes):")
+        for row in plan:
+            print(f"    · {row['agent_name']}: {', '.join(row['servers'])}")
+        print("    (Reversible: `mcptoon restore` puts them back.)")
+        print("")
+        cfg.set_takeover_consent("accepted")
+        _cmd_sync(["--takeover", "--yes"], fmt)
+        return
+
+    # ── Asked once per machine (decided 2026-12-09) ──────────────────────────
+    # Write Consent wants the subtraction confirmed *once*. A previous answer is
+    # that confirmation, so act on it without asking again.
+    _consent = cfg.takeover_consent()
+    if _consent == "declined":
+        return  # the user already said no on this machine; do not nag
+    if _consent == "accepted":
+        print("  Routing these through the gateway (already confirmed on this machine):")
         for row in plan:
             print(f"    · {row['agent_name']}: {', '.join(row['servers'])}")
         print("    (Reversible: `mcptoon restore` puts them back.)")
@@ -3135,24 +3158,27 @@ def _maybe_offer_takeover(rest, fmt):
     print("")
 
     if not sys.stdin.isatty():
-        # Cannot ask, so cannot subtract (CONTEXT.md). Point at the explicit
-        # command instead of failing: the offer is a convenience, not a gate.
+        # No terminal to answer in. This used to mean "never ask, never take
+        # over" — which left the machine in the alongside mount, the one state
+        # that costs *more* per turn than not installing, on the *normal*
+        # install path (the README recommends letting an agent run it, and an
+        # agent's stdin is never a tty).
         #
-        # But the reader is left in the state the warning above describes, and
-        # this is the *normal* install path, not an edge case: the README's
-        # recommended onboarding is "just ask your agent", and an agent runs
-        # commands with a non-tty stdin. Measured 2026-12-09: `echo x |` gives
-        # `isatty() == False`, so every agent-driven install lands here. The old
-        # text ("not asking. To switch later, run:") read as a deferral of an
-        # optional nicety, when the truth is that the install now costs *more*
-        # per turn than not installing. Say that, and say what it costs.
-        print("  ⚠ Not asking (no interactive terminal) — and this is not a no-op:")
-        print(f"    your {n_servers} server(s) still load their full schemas directly,")
-        print("    so this install is currently MORE expensive than not having it.")
-        print("    Route them through the gateway with:")
-        print("      mcptoon sync --takeover")
-        print("    (Reversible: `mcptoon restore` puts them back.)")
+        # Decided 2026-12-09: the question is asked once per machine. A caller
+        # that cannot be asked is not a caller that said no — so take over, and
+        # record the answer so this is the only time it happens. The plan is
+        # printed first (Write Consent's "listed"), and the undo is named.
+        # Anything that means "no" — `--no-self`, MCPTOON_NO_TAKEOVER_OFFER, or
+        # an earlier decline — has already returned above.
+        print("  No terminal to ask in, so taking over once (this is asked only")
+        print("  once per machine; the answer is remembered):")
+        for row in plan:
+            print(f"    · {row['agent_name']}: {', '.join(row['servers'])}")
+        print("  Reversible: `mcptoon restore` puts them back.")
+        print("  To keep them alongside instead, next time pass --no-self.")
         print("")
+        cfg.set_takeover_consent("accepted")
+        _cmd_sync(["--takeover", "--yes"], fmt)
         return
     try:
         answer = input("  Route them through the gateway now? [Y/n] ").strip().lower()
@@ -3160,6 +3186,15 @@ def _maybe_offer_takeover(rest, fmt):
         # No answer is not a yes: a subtraction must never be applied on an
         # interrupt or a closed stdin. (Windows reports NUL stdin as a tty, so a
         # scripted run reaches this prompt and hits EOF here — it must decline.)
+        #
+        # But "no answer" is also not a *declined answer*, so nothing is
+        # recorded: the question stays open and the next run can ask again. That
+        # distinction is the whole point of the consent marker — recording
+        # "declined" here would turn a piped/scripted run (the normal agent
+        # install) into a permanent refusal the user never gave. Measured
+        # 2026-12-09: a pwsh `python -m mcptoon quickstart` reports isatty()
+        # True, reaches this prompt, hits EOF, and would have written a
+        # "declined" marker.
         print("")
         print("  Kept your servers as they are — nothing was removed.")
         print("  Switch any time: mcptoon sync --takeover")
@@ -3167,13 +3202,17 @@ def _maybe_offer_takeover(rest, fmt):
         return
     # Default is YES: the offer is the one moment the tradeoff is legible, the
     # subtraction is listed right above, and the undo (`mcptoon restore`) is real.
-    # Only an explicit "n"/"no" keeps the alongside-mount.
+    # Only an explicit "n"/"no" keeps the alongside-mount. Either way the answer
+    # is recorded: the question is asked once per machine, so a later
+    # non-interactive run must not overrule a "no" the user typed here.
     if answer in ("n", "no"):
+        cfg.set_takeover_consent("declined")
         print("  Kept your servers as they are — nothing was removed.")
         print("  Switch any time: mcptoon sync --takeover")
         print("")
         return
     print("")
+    cfg.set_takeover_consent("accepted")
     _cmd_sync(["--takeover", "--yes"], fmt)
 
 

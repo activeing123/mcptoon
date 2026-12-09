@@ -193,16 +193,19 @@ class TestDiscoverReadsClaudeCode:
 
 
 class TestNonInteractiveTakeoverWarning:
-    """The agent-driven install path must not read as "optional later"."""
+    """The agent-driven install path must not end in the most expensive state.
 
-    def test_the_warning_says_the_install_costs_more(self):
+    Superseded 2026-12-09 by "ask once and remember" (see
+    `TestTakeoverIsAskedOnceAndRemembered`): warning about the cost and doing
+    nothing was still delivering the cost. What survives here is the
+    requirement that the subtraction is listed and the undo is named, and that
+    a caller who said no is left alone.
+    """
+
+    def test_the_non_tty_path_names_the_plan_and_the_undo(self):
         src = inspect.getsource(cli_mod._maybe_offer_takeover)
-        # The old text said "(Non-interactive input — not asking.) To switch
-        # later, run:" — a deferral of a nicety. The truth is a cost.
-        assert "Not asking" in src
-        assert "MORE expensive" in src, (
-            "the non-tty branch must say the install currently costs more, "
-            "not that takeover can be done later")
+        assert "asked only" in src, (
+            "the message must say the question is asked once, not left open")
         assert "mcptoon restore" in src, "the undo must be named next to the risk"
 
     def test_no_offer_when_there_is_nothing_to_take_over(self):
@@ -519,3 +522,117 @@ class TestServeStatusSeesAutostart:
             "a failed removal must be told apart from nothing-to-remove")
         assert "still registered" in src
         assert "return 1" in src
+
+
+class TestTakeoverIsAskedOnceAndRemembered:
+    """Write Consent says "confirmed once" — this pins what "once" means.
+
+    The rule (CONTEXT.md, 2026-12-09): no marker + non-interactive -> take over
+    once and record it; a recorded decline is never overruled; `--no-self` and
+    MCPTOON_NO_TAKEOVER_OFFER record a decline; EOF records nothing (no answer
+    is not a "no").
+    """
+
+    _PLAN = [{"agent_name": "Claude Desktop", "servers": ["fetch"],
+              "path": "C:/x/claude_desktop_config.json"}]
+
+    def _run(self, tmp_path, rest, isatty=False, env=None):
+        called = []
+        buf = io.StringIO()
+        marker = tmp_path / "takeover-consent.json"
+        patches = [
+            patch("mcptoon.sync.takeover_plan", return_value=self._PLAN),
+            patch.object(cli_mod, "_cmd_sync",
+                         side_effect=lambda a, f: called.append(a)),
+            patch("sys.stdin.isatty", return_value=isatty),
+            patch.object(cfg, "TAKEOVER_CONSENT_FILE", marker),
+        ]
+        with contextlib.ExitStack() as stack:
+            for p in patches:
+                stack.enter_context(p)
+            if env:
+                stack.enter_context(patch.dict(os.environ, env))
+            with contextlib.redirect_stdout(buf):
+                cli_mod._maybe_offer_takeover(rest, "auto")
+        return buf.getvalue(), called, marker
+
+    def test_non_tty_takes_over_once(self, tmp_path):
+        out, called, marker = self._run(tmp_path, [])
+        assert called == [["--takeover", "--yes"]], (
+            "a caller with no terminal must not be left in the most expensive state")
+        assert json.loads(marker.read_text())["takeover"] == "accepted"
+
+    def test_it_lists_what_it_removes(self, tmp_path):
+        out, _, _ = self._run(tmp_path, [])
+        assert "Claude Desktop" in out and "fetch" in out
+        assert "restore" in out, "the undo must be named next to the subtraction"
+
+    def test_a_second_run_does_not_ask_again(self, tmp_path):
+        self._run(tmp_path, [])
+        out, called, _ = self._run(tmp_path, [])
+        assert called == [["--takeover", "--yes"]], "the recorded consent is acted on"
+        assert "already confirmed" in out
+        assert "No terminal to ask in" not in out, "it must not claim to be asking again"
+
+    def test_no_self_records_a_decline(self, tmp_path):
+        out, called, marker = self._run(tmp_path, ["--no-self"])
+        assert called == []
+        assert json.loads(marker.read_text())["takeover"] == "declined"
+
+    def test_env_opt_out_records_a_decline(self, tmp_path):
+        out, called, marker = self._run(
+            tmp_path, [], env={"MCPTOON_NO_TAKEOVER_OFFER": "1"})
+        assert called == []
+        assert json.loads(marker.read_text())["takeover"] == "declined"
+
+    def test_a_decline_is_never_overruled(self, tmp_path):
+        marker = tmp_path / "takeover-consent.json"
+        marker.write_text('{"takeover": "declined"}', encoding="utf-8")
+        out, called, _ = self._run(tmp_path, [])
+        assert called == [], "a recorded 'no' must not be silently reversed"
+        assert out == "", "and it must not nag either"
+
+    def test_yes_records_acceptance(self, tmp_path):
+        out, called, marker = self._run(tmp_path, ["--yes"])
+        assert called == [["--takeover", "--yes"]]
+        assert json.loads(marker.read_text())["takeover"] == "accepted"
+
+    def test_dry_never_records_anything(self, tmp_path):
+        out, called, marker = self._run(tmp_path, ["--dry"])
+        assert called == []
+        assert not marker.exists(), "a preview must not answer the question"
+
+    def test_a_corrupt_marker_reads_as_never_answered(self, tmp_path):
+        marker = tmp_path / "takeover-consent.json"
+        marker.write_text("{not json", encoding="utf-8")
+        out, called, _ = self._run(tmp_path, [])
+        assert called == [["--takeover", "--yes"]], (
+            "a broken marker must fall back to the pre-existing behaviour, "
+            "not crash and not block onboarding")
+
+
+class TestEofIsNotADecline:
+    """`input()` hitting EOF must leave the question open.
+
+    Windows reports a piped stdin as a tty, so a scripted run reaches the prompt
+    and raises EOFError. Recording "declined" there would turn one piped run
+    into a permanent refusal the user never gave (measured 2026-12-09).
+    """
+
+    def test_eof_writes_no_marker(self, tmp_path):
+        marker = tmp_path / "takeover-consent.json"
+        called = []
+        buf = io.StringIO()
+        with patch("mcptoon.sync.takeover_plan",
+                   return_value=[{"agent_name": "X", "servers": ["a"],
+                                  "path": "C:/x.json"}]), \
+             patch.object(cli_mod, "_cmd_sync",
+                          side_effect=lambda a, f: called.append(a)), \
+             patch("sys.stdin.isatty", return_value=True), \
+             patch.object(cfg, "TAKEOVER_CONSENT_FILE", marker), \
+             patch("builtins.input", side_effect=EOFError), \
+             contextlib.redirect_stdout(buf):
+            cli_mod._maybe_offer_takeover([], "auto")
+        assert called == []
+        assert not marker.exists(), (
+            "no answer is not a 'no': recording it would be permanent")

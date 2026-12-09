@@ -796,20 +796,30 @@ class TestQuickstartTakeoverOffer:
               "path": "C:/x/mcp.json", "servers": ["fetch", "git"]}]
 
     def _call(self, rest, fmt="auto", isatty=True, answer="y", plan=None,
-              env=None):
+              env=None, consent_file=None):
         from mcptoon import cli
+        from mcptoon import config as cfg_mod
         from mcptoon import sync as sync_mod
         import io as _io
         import contextlib
+        import tempfile
+        from pathlib import Path as _Path
         buf = _io.StringIO()
         kwargs = {}
         if env:
             kwargs["new"] = env
+        # Isolate the consent marker: without this the cases below share the
+        # developer's real ~/.mcptoon/takeover-consent.json, so one test's
+        # "accepted" would silently decide the next one's branch (and the
+        # developer's machine would collect a marker from the suite).
+        if consent_file is None:
+            consent_file = _Path(tempfile.mkdtemp()) / "takeover-consent.json"
         with patch.dict("os.environ", kwargs.get("new", {}), clear=False), \
              patch.object(sync_mod, "takeover_plan",
                           return_value=self._PLAN if plan is None else plan), \
              patch.object(cli.sys.stdin, "isatty", return_value=isatty), \
              patch("builtins.input", return_value=answer), \
+             patch.object(cfg_mod, "TAKEOVER_CONSENT_FILE", consent_file), \
              patch.object(cli, "_cmd_sync") as called, \
              contextlib.redirect_stdout(buf):
             cli._maybe_offer_takeover(rest, fmt)
@@ -840,17 +850,22 @@ class TestQuickstartTakeoverOffer:
         assert called.call_args is None                      # nothing applied
         assert "Kept your servers as they are" in out
 
-    def test_piped_stdin_never_asks_and_never_subtracts(self):
+    def test_piped_stdin_takes_over_once(self):
+        """Changed 2026-12-09: a caller with no terminal is no longer left in the
+        alongside mount.
+
+        CONTEXT.md's "confirmed once" left the non-interactive case open. The old
+        reading — never ask, never take over — delivered the one state that costs
+        *more* per turn than not installing, on the *normal* agent-driven install
+        path. Now: take over once, list what is removed, name the undo, and
+        record the answer so it happens exactly once.
+        """
         out, called = self._call([], isatty=False)
-        assert called.call_args is None
-        # 2026-12-09: the non-tty branch used to say "Non-interactive input —
-        # not asking. To switch later, run:", which reads as an optional
-        # nicety. It is the *normal* agent-driven install path, and the state
-        # it leaves is more expensive than not installing at all, so the text
-        # now says so. The manual command is still the fix.
-        assert "Not asking" in out
-        assert "MORE expensive" in out
-        assert "mcptoon sync --takeover" in out              # points at the manual path
+        assert called.call_args is not None, (
+            "a no-terminal install must not stop at the most expensive state")
+        assert "--takeover" in called.call_args[0][0]
+        assert "asked only" in out            # says it is a one-time decision
+        assert "restore" in out               # and names the undo
 
     def test_dry_run_is_silent(self):
         out, called = self._call(["--dry"])

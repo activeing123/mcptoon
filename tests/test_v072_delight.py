@@ -339,6 +339,8 @@ class _A1QuickstartIntegration(unittest.TestCase):
              mock.patch.object(cfg, "save_config"), \
              mock.patch.object(sync_mod, "sync_to_all", return_value=[]), \
              mock.patch("mcptoon.sync.takeover_plan", return_value=plan), \
+             mock.patch.object(cfg, "TAKEOVER_CONSENT_FILE",
+                               self.tmp / "takeover-consent.json"), \
              mock.patch.object(cli.sys.stdin, "isatty", return_value=True), \
              mock.patch("builtins.input", return_value="y"), \
              mock.patch.object(cli, "_cmd_sync") as handed_off, \

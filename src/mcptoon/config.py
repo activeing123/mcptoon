@@ -276,6 +276,24 @@ SELFHEAL_FILE = Path(os.environ.get(
 FOOTER_STATE_FILE = Path(os.environ.get(
     "MCPTOON_FOOTER_STATE_FILE", str(CONFIG_DIR / "footer-state.json")))
 
+# Whether the takeover question has been answered on this machine, so it is asked
+# **once** and then remembered. Write Consent (CONTEXT.md) requires a subtraction
+# to be "listed and confirmed once, never silent"; that leaves one case open —
+# what a non-interactive caller (an agent, a script, CI) means, since it has no
+# terminal to answer in. Left as "never asked", the normal agent-driven install
+# silently stays in the alongside mount, the one state that costs *more* per turn
+# than not installing.
+#
+# The rule this file implements, decided 2026-12-09:
+#   · no marker + non-interactive  → take over once, and record it
+#   · marker says "declined"       → never ask, never take over (the answer is
+#                                    remembered, so the user is not nagged)
+#   · `--yes` / `--takeover`       → take over, and record the consent
+#   · `--no-self` / MCPTOON_NO_TAKEOVER_OFFER → record the refusal, act on it
+# So the question is asked exactly once per machine, and every answer sticks.
+TAKEOVER_CONSENT_FILE = Path(os.environ.get(
+    "MCPTOON_TAKEOVER_CONSENT_FILE", str(CONFIG_DIR / "takeover-consent.json")))
+
 # First-CLI-call "aha" marker. The very first `mcptoon call` on a machine gets one
 # extra line spelling out what the CLI path just avoided loading (the whole tool
 # catalog). It fires once and never again — the point is to make the saving
@@ -1420,6 +1438,46 @@ def save_toggles(toggles: dict):
         json.dumps(toggles, indent=2, ensure_ascii=False),
         encoding="utf-8",
     )
+
+
+def takeover_consent() -> str:
+    """How this machine already answered the takeover question.
+
+    Returns ``""`` (never answered), ``"accepted"`` or ``"declined"``. The point
+    is that the answer is remembered: Write Consent asks for the subtraction to
+    be confirmed **once**, so asking again on every run would be nagging, and
+    asking never (what a non-interactive caller used to get) leaves the machine
+    in the alongside mount — the one state that costs more than not installing.
+
+    Read-only and failure-tolerant: an unreadable or corrupt marker reads as
+    "never answered", which is the pre-2026-12-09 behaviour, so a broken file
+    can never flip a machine into a subtraction it did not agree to.
+    """
+    try:
+        raw = json.loads(TAKEOVER_CONSENT_FILE.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return ""
+    answer = str(raw.get("takeover") or "").strip().lower()
+    return answer if answer in ("accepted", "declined") else ""
+
+
+def set_takeover_consent(answer: str):
+    """Record the answer to the takeover question. Never raises.
+
+    A write failure must not break onboarding: the worst case is the question
+    being asked again next time, which is the old behaviour rather than a
+    regression.
+    """
+    if answer not in ("accepted", "declined"):
+        return
+    try:
+        TAKEOVER_CONSENT_FILE.parent.mkdir(parents=True, exist_ok=True)
+        TAKEOVER_CONSENT_FILE.write_text(
+            json.dumps({"takeover": answer}, ensure_ascii=False),
+            encoding="utf-8",
+        )
+    except OSError:
+        pass
 
 
 def is_tool_enabled(server: str, tool: str) -> bool:
