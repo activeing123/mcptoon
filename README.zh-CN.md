@@ -87,7 +87,7 @@ https://github.com/user-attachments/assets/a40bff9a-7f47-4bd2-84ec-04508e5b2a81
 </p>
 
 <p align="center">
-  <b><code>pip install mcptoon &amp;&amp; mcptoon quickstart</code></b> — 565KB，零依赖，零配置。
+  <b><code>pip install mcptoon &amp;&amp; mcptoon quickstart --yes</code></b> — 565KB，零依赖，零配置。
 </p>
 
 <p align="center">
@@ -143,7 +143,9 @@ pip install mcptoon
 
 # 2. 一键检测并自动配置已安装的 Agent
 # （同时自动将 `/mcptoon` 技能分发到各大 Agent 目录中）
-mcptoon quickstart
+# --yes 很重要：agent 或脚本跑这条命令时没有终端可以回答问题，
+# 不传它，安装就停在「不省」的状态（详见下文「它到底有没有帮你省」）
+mcptoon quickstart --yes
 
 # 3. 查看极简工具索引（省 99.2% Token）
 mcptoon manifest
@@ -255,9 +257,10 @@ mcptoon 是今天就能用的那个：能跑 shell 的 Agent 全都覆盖，认�
 
 1. **装一次。**
    ```bash
-   pip install mcptoon && mcptoon quickstart
+   pip install mcptoon && mcptoon quickstart --yes
    ```
    `quickstart` 会找到你的 MCP 服务器、写好配置，并在它检测到的每个 Agent 里注册 mcptoon。
+   `--yes` 预先回答「要不要接管」那个问题——agent 或脚本没有终端可以答，不答就等于不省。
    （不跑 `quickstart` 也没关系：你跑的第一条命令会自愈——把 mcptoon 自己的技能装进每个 Agent 并建好技能索引，每台机器只做一次。）
 
 2. **工具和技能只在一个地方加**——这里，不是每个 Agent 里。
@@ -324,8 +327,11 @@ mcptoon serve                       # 把所有已配置的服务器收在同一
 ```bash
 pip install mcptoon                          # 纯标准库，565KB，零依赖
 
-# 一条命令：扫出你的 MCP 服务器、写好配置、把网关登记进你所有 Agent，并告诉它发现了什么：
-mcptoon quickstart
+# 一条命令：扫出你的 MCP 服务器、写好配置、把网关登记进你所有 Agent，并告诉它发现了什么。
+# --yes 预先回答接管那个问题。agent 或脚本跑的时候必须传：它没有终端可答，
+# 不传就会停在「网关和你的服务器并列」，那比不装还费
+# （每轮约 39,500 token 而不是 2,607）。随时 `mcptoon restore` 可还原。
+mcptoon quickstart --yes
 
 # 查看所有可用工具（默认就是名字索引，255 个工具只需 581 token）：
 mcptoon manifest
@@ -673,8 +679,9 @@ mcptoon 把工具交给 Agent 有三种方式，花的 token 差别很大。只�
 
 ```bash
 mcptoon quickstart              # 一键上手（发现 + 配置 + 登记网关）
+                                # 脚本/agent 跑时加 --yes，接管才会真的生效
 mcptoon discover                # 扫描本机已有的 MCP 服务器（--write 保留，--health 探活）
-mcptoon import                  # 从 Claude Desktop / Cursor / Cline / Windsurf 导入服务器
+mcptoon import                  # 从 Claude Desktop / Claude Code / Cursor / Cline / Windsurf 导入服务器
 mcptoon init                    # 生成示例配置（--auto 自动发现并填好）
 mcptoon list                    # 列出已配置的服务器
 mcptoon manifest                # 所有工具名（默认 compact；255 个工具 = 581 token）

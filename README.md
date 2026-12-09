@@ -88,7 +88,7 @@ No more hunting for install docs. It first <b>scans and takes over the tools you
 </p>
 
 <p align="center">
-  <b><code>pip install mcptoon &amp;&amp; mcptoon quickstart</code></b> — 565KB, zero dependencies, zero config.
+  <b><code>pip install mcptoon &amp;&amp; mcptoon quickstart --yes</code></b> — 565KB, zero dependencies, zero config.
 </p>
 
 <p align="center">
@@ -144,7 +144,10 @@ pip install mcptoon
 
 # 2. One command: detect MCP servers & auto-configure agents
 # (Also self-installs `/mcptoon` skill into all detected agents)
-mcptoon quickstart
+# `--yes` matters when an agent or a script runs this: it pre-answers the
+# takeover prompt, without which the install saves nothing. See "Is it
+# actually saving you anything?" below.
+mcptoon quickstart --yes
 
 # 3. View compact tool catalog (-99.2% tokens)
 mcptoon manifest
@@ -161,6 +164,15 @@ mcptoon docs resolve "how does release gating work"
 **Is it actually saving you anything?** After a fresh install mcptoon can sit in
 **direct** mode — installed but not wired into the agent — and save nothing. See
 [Which mode is cheapest?](#which-mode-is-cheapest), or just run `mcptoon mode`.
+
+**If an agent runs the install for you, add `--yes`.** The step that actually
+saves (`--takeover`, which removes the now-duplicate direct entries) is a
+subtraction, so it asks before doing it. An agent running a shell command has
+no terminal to answer in, and the answer defaults to "not now" — leaving the
+worst state: the full catalog **plus** the gateway, which costs more per turn
+than not installing. `mcptoon quickstart --yes` pre-answers it; the plan is
+still printed, and `mcptoon restore` puts everything back. `doctor` and
+`mcptoon mode` both name this state and the one command that fixes it.
 
 ### ⚡ Core Capabilities at a Glance
 
@@ -264,9 +276,10 @@ skill means hand-editing that agent's JSON. mcptoon removes that step:
 
 1. **Install once.**
    ```bash
-   pip install mcptoon && mcptoon quickstart
+   pip install mcptoon && mcptoon quickstart --yes
    ```
    `quickstart` finds your MCP servers, writes your config, and registers mcptoon in every agent it detects.
+   `--yes` pre-answers the takeover prompt — an agent or script has no terminal to answer in, and declining it leaves the install saving nothing.
    (Skip `quickstart` and the first command you run still self-heals: it installs
    mcptoon's own skill into each agent and builds the skill index, once per machine.)
 
@@ -336,8 +349,13 @@ Full reference: [DEVELOPERS.md](https://github.com/activeing123/mcptoon/blob/mai
 pip install mcptoon                          # pure stdlib, 565KB, zero dependencies
 
 # One command: find your MCP servers, write your config, register the gateway
-# in every agent you have, and show you what it found:
-mcptoon quickstart
+# in every agent you have, and show you what it found.
+# `--yes` pre-answers the takeover prompt. Pass it whenever the command is run
+# by an agent or a script — that caller has no terminal to answer in, and
+# without it the install stops at "gateway alongside your servers", which
+# loads the full catalog AND the gateway (~39,500 tokens/turn instead of
+# ~2,607). Reversible any time with `mcptoon restore`.
+mcptoon quickstart --yes
 
 # See every tool available (names-only by default; 255 tools cost 581 tokens):
 mcptoon manifest
@@ -771,8 +789,9 @@ Find out which mode you are in — and what each costs on *your* catalog — wit
 
 ```bash
 mcptoon quickstart              # one-shot start (discover + configure + register the gateway)
+                                # add --yes when a script/agent runs it, so the takeover applies
 mcptoon discover                # scan this machine for MCP servers (--write to keep, --health to probe)
-mcptoon import                  # import servers from Claude Desktop / Cursor / Cline / Windsurf
+mcptoon import                  # import servers from Claude Desktop / Claude Code / Cursor / Cline / Windsurf
 mcptoon init                    # create a sample config (--auto to discover and fill it)
 mcptoon list                    # show configured servers
 mcptoon manifest                # all tool names (compact by default; 255 tools = 581 tokens)
