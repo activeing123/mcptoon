@@ -241,6 +241,23 @@ _MODE_TAG_ZH = {"serve": "serve", "serve-alongside": "serve→接管",
                 "cli": "CLI", "direct": "直连→sync --self", "empty": "无服务器"}
 
 
+def _statusline_shell_reader() -> bool:
+    """Whether the reader asking for this badge can run a shell command.
+
+    Same question `footer.caller_can_shell` answers, kept as its own seam so the
+    badge can be tested without depending on the process environment the suite
+    deliberately pins (`detect_host` returns `{"shell": None}` under pytest, so
+    an outer patch would shadow any patch a test made here).
+
+    Unknown reads as False: guessing "yes" would credit a GUI reader with the CLI
+    route's saving, which is a different number.
+    """
+    try:
+        return detect_host().get("shell") is True
+    except Exception:
+        return False
+
+
 def statusline(lng: str | None = None) -> str:
     """One compact badge line, safe to run every prompt from any host.
 
@@ -289,7 +306,17 @@ def statusline(lng: str | None = None) -> str:
     # what they actually bank is "zero resident" — the whole catalog never loads.
     # Put that on the badge so the status bar stops crediting CLI for a gateway
     # saving. Serve/direct keep the gateway tool-count figure unchanged.
-    cli_credit = (d["mode"] == "cli" and full)
+    #
+    # A `serve-alongside` machine needs the same split, for the same reason: the
+    # "not saving" verdict is about the OTHER hosts still holding direct entries,
+    # while a reader that can run a shell is already on the cheapest route and
+    # banks the full catalog not being resident. `footer` has drawn that line
+    # since 2026-11-11 (`caller_can_shell`); the badge did not, so on one
+    # machine one reader was told "no saving" and the other "saves N/turn"
+    # (measured 2026-12-09). One state must not have two verdicts.
+    _shell_reader = _statusline_shell_reader()
+    cli_credit = ((d["mode"] == "cli" or (d["mode"] == "serve-alongside" and _shell_reader))
+                  and full)
     # direct = installed but not wired: the agent loads the full catalog native and
     # saves NOTHING. The old badge fell through to the gateway "9 tools (99% less)"
     # story, which is exactly the serve figure a direct user is not living — and it
@@ -299,7 +326,9 @@ def statusline(lng: str | None = None) -> str:
     # upstream entries — so those keep loading the full catalog and the gateway
     # saves nothing yet. Same "not saving" truth as direct, different fix
     # (`sync --takeover`), so it must not fall through to the "省 N%" gateway line.
-    is_alongside = d["mode"] == "serve-alongside"
+    # Exception: a shell reader is already optimal (see `cli_credit` above), and
+    # telling it "no saving" is a claim about someone else's config.
+    is_alongside = d["mode"] == "serve-alongside" and not cli_credit
     _no_saving = is_direct or is_alongside
     if zh:
         if cli_credit:

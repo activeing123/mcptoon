@@ -636,3 +636,65 @@ class TestEofIsNotADecline:
         assert called == []
         assert not marker.exists(), (
             "no answer is not a 'no': recording it would be permanent")
+
+
+class TestStatuslineAndFooterAgree:
+    """One machine state must not have two verdicts.
+
+    Measured 2026-12-09: on a `serve-alongside` machine, `statusline` printed
+    "not taken over ... no saving" while `footer` printed "CLI route · saves
+    N/turn" — for the same reader. `footer` has consulted `caller_can_shell()`
+    since 2026-11-11 (a shell reader is already on the cheapest route; the "not
+    saving" verdict is about the OTHER hosts). The badge never did.
+    """
+
+    _D = {"mode": "serve-alongside", "tokens_full": 12000, "tools": 40,
+          "calls": 5, "calls_recorded": 5, "direct_entries": 3, "servers": 10,
+          "gateway_registered": True}
+
+    def _badge(self, shell):
+        # `statusline` reads the mode from `detect()` and the token figures from
+        # `_figures()`; both must be pinned, or the figures come from whatever
+        # cache the developer's machine happens to hold. The reader type goes
+        # through its own seam because the suite's conftest pins `detect_host()`
+        # to `{"shell": None}` globally.
+        from mcptoon import mode as mode_mod
+        with patch.object(mode_mod, "detect", return_value=self._D), \
+             patch.object(mode_mod, "_figures",
+                          return_value={"tokens_full": 12000, "tools": 40,
+                                        "calls_recorded": 5}), \
+             patch.object(mode_mod, "_exposed", return_value=None), \
+             patch.object(mode_mod, "_statusline_shell_reader",
+                          return_value=shell):
+            return mode_mod.statusline("en")
+
+    def _footer(self, shell):
+        from mcptoon import footer as footer_mod
+        with patch.object(footer_mod, "current_mode",
+                          return_value="serve-alongside"), \
+             patch.object(footer_mod, "caller_can_shell", return_value=shell), \
+             patch.object(footer_mod, "facts",
+                          return_value={"tokens_full": 12000, "tools": 40}):
+            return footer_mod.block(lng="en").splitlines()[0]
+
+    def test_a_shell_reader_is_not_told_it_is_not_saving(self):
+        out = self._badge(True)
+        assert "no saving" not in out, (
+            "a shell reader is on the cheapest route; 'no saving' is a claim "
+            "about the other hosts, and footer does not make it to this reader")
+        assert "resident" in out.lower(), "it should credit the zero-resident fact"
+
+    def test_a_gui_reader_is_still_told_the_truth(self):
+        out = self._badge(False)
+        assert "no saving" in out, (
+            "a host that cannot run a shell really is loading the full catalog")
+
+    def test_both_surfaces_agree_for_the_same_reader(self):
+        # The invariant, stated once: whatever the reader, the badge and the
+        # footer must not contradict each other about whether THIS reader saves.
+        for shell in (True, False):
+            badge = self._badge(shell)
+            line = self._footer(shell)
+            assert ("no saving" not in badge) == ("no saving" not in line), (
+                f"shell={shell}: badge={badge!r} footer={line!r} disagree on "
+                "whether this reader is saving")
