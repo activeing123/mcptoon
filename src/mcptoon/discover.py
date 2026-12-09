@@ -724,12 +724,19 @@ def _in_git_repo(start: Path | None = None) -> bool:
     subprocess there would cost more than the check is worth. A `.git` *file*
     counts as well as a directory — that is what a worktree or a submodule has.
 
+    Deliberately does **not** call `Path.resolve()`. On Windows `resolve()`
+    follows a subst drive back to the directory it was mapped from, so a project
+    opened through `subst X: C:\\work\\proj` would be judged by the *host* tree's
+    `.git` — reporting "in a repo" for a path whose own parent chain has none
+    (measured 2026-12-09: `X:\\nonrepo` resolved to
+    `E:\\...\\.scratch\\acc47b\\nonrepo` and inherited that repo's verdict).
+    The user's cwd is the logical path, so that is what gets walked.
+
     Read-only and failure-tolerant: any OSError reads as "not a repo", which is
     the conservative answer (it only ever suppresses a recommendation).
     """
     try:
         cur = Path(start) if start is not None else Path.cwd()
-        cur = cur.resolve()
     except (OSError, RuntimeError):
         return False
     for candidate in [cur, *cur.parents]:

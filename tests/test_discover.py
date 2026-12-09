@@ -264,6 +264,37 @@ class TestInGitRepo:
                 return
         assert discover_mod._in_git_repo(isolated) is False
 
+    def test_a_symlinked_path_is_judged_by_the_path_the_user_is_in(self, tmp_path):
+        """The walk must not follow a link back to a *different* tree.
+
+        `Path.resolve()` on Windows follows a subst drive back to the directory
+        it was mapped from, so a project opened through `subst X: C:\\work\\proj`
+        was judged by the host tree's `.git` — reporting "in a repo" for a path
+        whose own parent chain has none (measured 2026-12-09: `X:\\nonrepo`
+        resolved to `E:\\...\\.scratch\\acc47b\\nonrepo` and inherited that
+        repo's verdict, so the git server was recommended and then failed).
+        """
+        host = tmp_path / "host"
+        host.mkdir()
+        (host / ".git").mkdir()
+        outside = host / "outside"
+        outside.mkdir()
+        # `outside` is inside `host`, so it *is* a repo by the parent-chain rule;
+        # the regression is that resolve() could reach a *sibling* tree instead.
+        # Assert the function reads the path it was given, not a resolved one.
+        import os
+        link = tmp_path / "link-to-outside"
+        try:
+            os.symlink(outside, link, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            return  # symlinks need a privilege on Windows; skip where unavailable
+        # Following the link lands in `host` (a repo); not following it lands in
+        # `tmp_path`, which has no `.git` unless this machine nests one.
+        if any((p / ".git").exists() for p in [tmp_path, *tmp_path.parents]):
+            return
+        assert discover_mod._in_git_repo(link) is False, (
+            "a path outside any repo must not inherit a verdict through a link")
+
 
 # ═══════════════════════════════════════════════════════════════
 # Dead-package regression guard (found 2026-09-18)

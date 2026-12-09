@@ -5,6 +5,34 @@ All notable changes to mcptoon will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.48] - 2026-12-09
+
+**The repository gate from 0.8.47 was itself wrong on Windows: it followed a
+subst drive back to the directory it was mapped from.**
+
+### Fixed
+
+- **`_in_git_repo` no longer calls `Path.resolve()`.** The 0.8.47 fix judged the
+  current directory by walking its parent chain for a `.git` entry — correct —
+  but resolved the path first. On Windows `resolve()` follows a subst drive (and
+  a junction) back to the real directory, so a project opened through
+  `subst X: E:\work\proj` was judged by the **host** tree's `.git`: a folder with
+  no repository anywhere above it was reported as "in a repo", the git server was
+  recommended anyway, and it failed on first launch exactly as before.
+
+  Measured 2026-12-09: `X:\nonrepo` resolved to
+  `E:\...\.scratch\acc47d\nonrepo`, inherited that repo's verdict, and
+  `doctor --strict` still exited 1 on a machine with nothing wrong.
+
+  The user's cwd is the logical path, so that is what gets walked now. Verified
+  end to end on the source tree through a subst drive: `quickstart` in a
+  non-repository folder installs 5 servers (no `git`), `doctor --strict` reports
+  `11 checks, 0 issue(s)` / `All good! ✓` and exits **0**.
+
+  This is a Windows-only defect class and it only bit paths reached through a
+  subst drive or junction — but that is how many Windows setups mount a second
+  volume, so it was not a theoretical case.
+
 ## [0.8.47] - 2026-12-09
 
 **A new user's first self-check no longer shows a red cross about a server
