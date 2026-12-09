@@ -418,3 +418,21 @@ class TestDoctorStrictFailsWhenNothingIsSaved:
         assert data["ok"] is True, "servers are fine"
         assert data["saving"] is False, "but nothing is saved"
         assert data["savings_gap"], "the gap must be named, not just flagged"
+
+
+class TestRestoreSaysWhatItCosts:
+    """The undo's result is "back to paying full price" — say so.
+
+    Measured 2026-12-09: `mcptoon restore` ended with "Re-run `mcptoon quickstart`
+    to re-register the gateway when you want mcptoon on again", which reads as a
+    neutral state. It is the most expensive one: every agent loads the full
+    catalog again. The same defect as `doctor`'s "All good!" on a no-saving
+    machine, one screen later.
+    """
+
+    def test_restore_message_names_the_cost(self):
+        src = inspect.getsource(cli_mod._cmd_restore)
+        assert "nothing is being saved" in src, (
+            "restore must say the machine is back to loading the full catalog")
+        assert "quickstart --yes" in src, (
+            "the way back on must be the form that works from a script")

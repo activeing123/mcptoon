@@ -5344,8 +5344,15 @@ def _cmd_restore(rest, fmt):
         for r in failed:
             print(f"  ✗ {r.get('agent_name', r.get('agent')):25s} {r.get('error')}")
     print("")
-    print(f"  Done: {len(present)} config(s) put back. Re-run `mcptoon quickstart`")
-    print("  to re-register the gateway when you want mcptoon on again.")
+    # `restore` is the undo, and the undo's result is "back to paying full
+    # price". Saying only "re-run quickstart to turn it on again" leaves the
+    # reader believing the machine is in a neutral state; it is in the most
+    # expensive one. Name it, and give the command that turns saving back on
+    # in the form that actually works from a script.
+    print(f"  Done: {len(present)} config(s) put back — the machine is back to how it")
+    print("  was before mcptoon, which means every agent loads the full tool")
+    print("  catalog again (nothing is being saved).")
+    print("  To turn saving back on: mcptoon quickstart --yes")
     print(line)
     print("")
 
