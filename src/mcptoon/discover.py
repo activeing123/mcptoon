@@ -688,6 +688,15 @@ def _detect_local_tools() -> list[dict]:
         for name, command, args, reason, requires, local_module in _UVX_ZERO_CONFIG_SERVERS:
             if requires and _which(requires) is None:
                 continue
+            # `git` needs a repository, not just the binary. Its whole purpose is
+            # "git operations on current repo", so on a machine where the user
+            # runs `quickstart` from a non-repo folder it was recommended anyway,
+            # written into the config, and then failed on first launch — so the
+            # very first `doctor` a new user runs reported "1 server(s) need
+            # attention" about a server mcptoon had chosen for them (measured
+            # 2026-12-09 on a clean install from PyPI).
+            if name == "git" and not _in_git_repo():
+                continue
             command, args = list(command), list(args)
             if prefer_local and local_module:
                 local = _resolve_local_module(local_module)
@@ -705,6 +714,31 @@ def _detect_local_tools() -> list[dict]:
             })
 
     return found
+
+
+def _in_git_repo(start: Path | None = None) -> bool:
+    """Whether `start` (default: cwd) is inside a git working tree.
+
+    Walks the parent chain looking for a `.git` entry instead of shelling out to
+    `git rev-parse`: this runs during discovery on every `quickstart`, and a
+    subprocess there would cost more than the check is worth. A `.git` *file*
+    counts as well as a directory — that is what a worktree or a submodule has.
+
+    Read-only and failure-tolerant: any OSError reads as "not a repo", which is
+    the conservative answer (it only ever suppresses a recommendation).
+    """
+    try:
+        cur = Path(start) if start is not None else Path.cwd()
+        cur = cur.resolve()
+    except (OSError, RuntimeError):
+        return False
+    for candidate in [cur, *cur.parents]:
+        try:
+            if (candidate / ".git").exists():
+                return True
+        except OSError:
+            return False
+    return False
 
 
 def _which(cmd: str) -> str | None:

@@ -176,6 +176,12 @@ class TestLocalDetection:
 
         Assert on the *count* of git entries (not on a phrase in the reason), so a
         second copy can never hide behind a filter again.
+
+        Third gate added 2026-12-09: the **repository** itself. `git` was offered
+        whenever the binary existed, so a user who ran `quickstart` outside a repo
+        got a server whose every tool errors — and the very first `doctor` a new
+        user runs reported "1 server(s) need attention" about a server mcptoon had
+        chosen for them. Measured on a clean install from PyPI.
         """
         with patch.object(discover_mod, "_which",
                           side_effect=lambda c: "uvx" if c == "uvx" else None):
@@ -186,7 +192,8 @@ class TestLocalDetection:
         )
 
         with patch.object(discover_mod, "_which",
-                          side_effect=lambda c: c if c in ("uvx", "git") else None):
+                          side_effect=lambda c: c if c in ("uvx", "git") else None), \
+             patch.object(discover_mod, "_in_git_repo", return_value=True):
             results = _detect_local_tools()
         git_entries = [r for r in results if r["name"] == "git"]
         assert len(git_entries) == 1, (
@@ -200,6 +207,62 @@ class TestLocalDetection:
         assert cmd == ["uvx"] or (cmd and "python" in cmd[0].lower()), (
             f"git must launch via uvx or a local python, got {cmd!r}"
         )
+
+    def test_git_is_not_offered_outside_a_repository(self):
+        """The repository gate, on its own (added 2026-12-09).
+
+        Reproduced on a clean install: `quickstart` run from a non-repo folder
+        recommended `git`, wrote it into the config, and `doctor` then reported
+        `✗ git cannot start` — the new user's first self-check showed a red cross
+        about a server mcptoon had picked for them.
+        """
+        with patch.object(discover_mod, "_which",
+                          side_effect=lambda c: c if c in ("uvx", "git") else None), \
+             patch.object(discover_mod, "_in_git_repo", return_value=False):
+            names = [r["name"] for r in _detect_local_tools()]
+        assert "git" not in names, (
+            "outside a repository every mcp-server-git tool errors; offering it "
+            "writes a server that cannot work into the user's config")
+
+    def test_the_other_zero_config_servers_are_unaffected_by_the_repo_gate(self):
+        """Only `git` needs a repository — the rest must keep being offered."""
+        with patch.object(discover_mod, "_which",
+                          side_effect=lambda c: c if c in ("uvx", "git") else None), \
+             patch.object(discover_mod, "_in_git_repo", return_value=False):
+            names = [r["name"] for r in _detect_local_tools()]
+        for expected in ("fetch", "time"):
+            assert expected in names, (
+                f"{expected} has no repository precondition and must stay offered")
+
+
+class TestInGitRepo:
+    """`_in_git_repo` walks the parent chain: a subdirectory of a repo is still
+    inside that repo, and `mcp-server-git` works there."""
+
+    def test_a_repo_root_is_detected(self, tmp_path):
+        (tmp_path / ".git").mkdir()
+        assert discover_mod._in_git_repo(tmp_path) is True
+
+    def test_a_subdirectory_of_a_repo_is_detected(self, tmp_path):
+        (tmp_path / ".git").mkdir()
+        sub = tmp_path / "pkg" / "deep"
+        sub.mkdir(parents=True)
+        assert discover_mod._in_git_repo(sub) is True
+
+    def test_a_git_file_counts_too(self, tmp_path):
+        # A worktree or submodule has a `.git` *file* pointing at the real dir.
+        (tmp_path / ".git").write_text("gitdir: /elsewhere\n", encoding="utf-8")
+        assert discover_mod._in_git_repo(tmp_path) is True
+
+    def test_a_plain_directory_is_not_a_repo(self, tmp_path):
+        isolated = tmp_path / "iso"
+        isolated.mkdir()
+        # tmp_path itself may sit under a repo on some machines, so only assert
+        # when this tree provably has no .git anywhere in its parent chain.
+        for parent in [isolated, *isolated.parents]:
+            if (parent / ".git").exists():
+                return
+        assert discover_mod._in_git_repo(isolated) is False
 
 
 # ═══════════════════════════════════════════════════════════════

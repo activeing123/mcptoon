@@ -5,6 +5,31 @@ All notable changes to mcptoon will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.47] - 2026-12-09
+
+**A new user's first self-check no longer shows a red cross about a server
+mcptoon picked for them.**
+
+### Fixed
+
+- **`quickstart` no longer recommends the `git` server outside a repository.**
+  `git` was gated on the git *binary* being present, not on the current directory
+  being a working tree — so a user who ran `quickstart` from a folder that is not
+  a repo got `git` written into their config, and `mcp-server-git` then failed on
+  first launch. The consequence was the worst possible first impression: the very
+  first `doctor` reported `✗ git cannot start` and `1 server(s) need attention`,
+  about a server the user never chose.
+
+  Measured on a clean install from PyPI in an isolated environment:
+  `quickstart` landed on `serve` (saving correctly) but `doctor --strict` exited
+  **1** because of this one entry.
+
+  The gate is a `.git` lookup up the parent chain (a subdirectory of a repo still
+  counts, which is where `mcp-server-git` works; a `.git` file counts too, which
+  is what a worktree or submodule has). No subprocess: this runs on every
+  `quickstart`. The other zero-config servers are unaffected — only `git` has a
+  repository precondition.
+
 ## [0.8.46] - 2026-12-09
 
 **The default install now reaches the state it was built for, and the tool stops
