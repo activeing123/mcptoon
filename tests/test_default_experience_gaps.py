@@ -323,3 +323,98 @@ class TestTheProgramTellsTheUserAboutYes:
         src = inspect.getsource(cli_mod._cmd_quickstart)
         assert "mcptoon quickstart --yes" in src, (
             "the --dry Next-steps block must recommend --yes, not the bare command")
+
+
+class TestDoctorStrictFailsWhenNothingIsSaved:
+    """`--strict` turns "healthy but saving nothing" into a non-zero exit.
+
+    Why opt-in: plain `doctor` already has a contract (exit 1 = a server is
+    broken) and `mcptoon doctor && deploy` is a real pattern, so promoting the
+    warning by default would break working scripts. A CI that needs "and it
+    must actually save" asks for it.
+
+    Exit 2 rather than 1 keeps the two failures apart: 1 = something is broken,
+    2 = everything works and the install still is not doing its job.
+    """
+
+    _TOOLS = {"good": [{"name": "a"}]}
+
+    def _run(self, tmp_path, delivery_mode, strict, direct_entries=39):
+        code = 0
+        buf = io.StringIO()
+        config_file = tmp_path / "config.json"
+        config_file.write_text("{}", encoding="utf-8")
+        with patch.object(cfg, "CONFIG_FILE", config_file), \
+             patch.object(cfg, "CACHE_DIR", tmp_path / "cache"), \
+             patch.object(cfg, "load_config",
+                          return_value={"good": {"transport": "stdio"}}), \
+             patch.object(cfg, "has_config_file", return_value=True), \
+             patch.object(manifest_mod, "get_server_tools",
+                          return_value=[{"name": "a"}]), \
+             patch("mcptoon.footer.current_mode", return_value=delivery_mode), \
+             patch("mcptoon.mode.detect",
+                   return_value={"mode": delivery_mode,
+                                 "direct_entries": direct_entries}), \
+             patch.dict(os.environ, {"MCPTOON_NO_STAR_HINT": "1", "CI": ""}), \
+             contextlib.redirect_stdout(buf):
+            try:
+                _cmd_doctor(["--strict"] if strict else [])
+            except SystemExit as e:
+                code = e.code or 0
+        return code, buf.getvalue()
+
+    def test_strict_fails_on_serve_alongside(self, tmp_path):
+        code, out = self._run(tmp_path, "serve-alongside", strict=True)
+        assert code == 2, f"expected 2, got {code}"
+        assert "nothing is saved yet" in out
+
+    def test_strict_fails_on_direct(self, tmp_path):
+        code, _ = self._run(tmp_path, "direct", strict=True)
+        assert code == 2
+
+    def test_strict_passes_when_actually_saving(self, tmp_path):
+        for mode in ("serve", "cli"):
+            code, _ = self._run(tmp_path, mode, strict=True)
+            assert code == 0, f"{mode} saves; --strict must not fail it"
+
+    def test_plain_doctor_keeps_exiting_zero(self, tmp_path):
+        # The old contract must not change: without --strict, a no-saving
+        # install is still exit 0.
+        for mode in ("serve-alongside", "direct"):
+            code, _ = self._run(tmp_path, mode, strict=False)
+            assert code == 0, f"{mode} without --strict must stay 0"
+
+    def test_strict_is_a_known_flag(self):
+        # `--strict` must be accepted by the flag gate, or it never reaches the
+        # handler (measured 2026-12-09: the first attempt was rejected with
+        # "unknown option '--strict'").
+        assert "--strict" in cli_mod.KNOWN_FLAGS
+        assert "--strict" in cli_mod._command_flags("doctor")
+
+    def test_json_reports_saving_separately_from_ok(self, tmp_path):
+        # `ok` cannot express this: every server can be healthy while the
+        # install delivers nothing. A script reading only `ok` would ship it.
+        import json as _json
+        buf = io.StringIO()
+        config_file = tmp_path / "config.json"
+        config_file.write_text("{}", encoding="utf-8")
+        with patch.object(cfg, "CONFIG_FILE", config_file), \
+             patch.object(cfg, "CACHE_DIR", tmp_path / "cache"), \
+             patch.object(cfg, "load_config",
+                          return_value={"good": {"transport": "stdio"}}), \
+             patch.object(cfg, "has_config_file", return_value=True), \
+             patch.object(manifest_mod, "get_server_tools",
+                          return_value=[{"name": "a"}]), \
+             patch("mcptoon.footer.current_mode", return_value="serve-alongside"), \
+             patch("mcptoon.mode.detect",
+                   return_value={"mode": "serve-alongside", "direct_entries": 5}), \
+             patch.dict(os.environ, {"MCPTOON_NO_STAR_HINT": "1", "CI": ""}), \
+             contextlib.redirect_stdout(buf):
+            try:
+                _cmd_doctor([], json_mode=True)
+            except SystemExit:
+                pass
+        data = _json.loads(buf.getvalue())
+        assert data["ok"] is True, "servers are fine"
+        assert data["saving"] is False, "but nothing is saved"
+        assert data["savings_gap"], "the gap must be named, not just flagged"

@@ -64,7 +64,7 @@ KNOWN_FLAGS = frozenset(
         "--summary", "--clear", "--host", "--export", "--follow", "--since",
         "--failures", "--before", "--tool", "--search",
         "--self", "--pack", "--packs",
-        "--slim", "--smart",
+        "--slim", "--smart", "--strict",
         "--stdin", "--stdio", "--takeover", "--timeout", "--tombstone", "--toon", "--tools-k", "--top",
         # `--yaml` used to sit here as a pass-through — "let the per-command parser
         # handle it". No command ever did: ArgParserFactory declared the flag, nothing
@@ -344,7 +344,7 @@ COMMAND_FLAGS = {
     "savings": frozenset(),
     "footer-facts": frozenset(),
     "mode": frozenset(),
-    "doctor": frozenset(),
+    "doctor": frozenset({"--strict"}),
     "remove": frozenset(),
     "demo-server": frozenset(),
     "report": frozenset({"--query"}),
@@ -6080,7 +6080,13 @@ def _cmd_doctor(rest, json_mode=False):
     Usage:
         mcptoon doctor            # human-readable diagnostics
         mcptoon doctor --json     # structured {checks, issues, ok, broken}
+        mcptoon doctor --strict   # also fail (exit 2) when nothing is being saved
     """
+    # `--strict` promotes the "healthy but saving nothing" state from a warning
+    # to a failure. It is opt-in because the plain command already has a
+    # contract: exit 1 means a server is broken, and `mcptoon doctor && deploy`
+    # is a real pattern. A CI that wants "and it must actually save" asks for it.
+    strict = "--strict" in (rest or [])
     rows = []          # structured check results for --json
     broken = []        # (server, reason) for the human summary + JSON
 
@@ -6300,12 +6306,19 @@ def _cmd_doctor(rest, json_mode=False):
             "checks": rows, "issues": issues, "ok": issues == 0,
             "broken": [{"server": n, "reason": r} for n, r in broken],
             "delivery_mode": _dmode,
+            # `saving` is the fact `ok` cannot express: every server can be
+            # healthy while the install delivers none of the saving it exists
+            # for. A script that only reads `ok` would ship that state.
+            "saving": not _savings_gap,
+            "savings_gap": _savings_gap or None,
             "recommended": _rec_now,
             "one_action": _rec_action,       # unified name (matches credit/report)
             "recommended_action": _rec_action,  # back-compat alias
         }, ensure_ascii=False, indent=2))
         if issues:
             sys.exit(1)
+        if strict and _savings_gap:
+            sys.exit(2)
         return
 
     print()
@@ -6377,6 +6390,16 @@ def _cmd_doctor(rest, json_mode=False):
     # are not issues and do not change the code — only real `✗` findings do.
     if issues:
         sys.exit(1)
+
+    # `--strict` extends that contract to the saving itself. Without it a CI job
+    # cannot distinguish "installed and working" from "installed and saving
+    # nothing", which is the state this whole command exists to surface. Exit 2
+    # rather than 1 keeps the two failures apart: 1 = a server is broken, 2 =
+    # every server is fine and the install still is not doing its job.
+    if strict and _savings_gap:
+        print()
+        print(f"  --strict: exiting 2 — nothing is saved yet ({_savings_action}).")
+        sys.exit(2)
 
 
 def _star_hint_marker():
