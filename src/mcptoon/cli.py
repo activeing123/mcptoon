@@ -3062,10 +3062,20 @@ def _maybe_offer_takeover(rest, fmt):
     explicit "n" keeps the alongside-mount.
 
     Bounded like every other prompt in this CLI: skipped for `--dry`, machine
-    formats, `--yes`-less non-interactive stdin, an empty removal plan (nothing to
-    ask), and `--no-self` (the user asked for servers-only). The warning is red
-    when a console is attached and plain text otherwise — the same rule
-    `welcome.render` follows, so a captured transcript carries no escape codes.
+    formats, an empty removal plan (nothing to ask), and `--no-self` (the user
+    asked for servers-only). The warning is red when a console is attached and
+    plain text otherwise — the same rule `welcome.render` follows, so a captured
+    transcript carries no escape codes.
+
+    `--yes` is the caller *pre-answering* the prompt. Write Consent asks that a
+    subtraction be "listed and confirmed once, never silent"; a `--yes` typed by
+    the user is that confirmation, given in advance, so this applies the
+    takeover instead of printing a warning nobody can act on. Measured
+    2026-12-09: `quickstart --yes` was accepted by the parser but never read
+    here, so a scripted install silently fell through to the alongside mount —
+    the exact "installed and saves nothing" state the offer exists to prevent.
+    `--dry` and `--no-self` still win over `--yes`; those are explicit refusals
+    of the whole action, not answers to the question.
     """
     if fmt != "auto" or "--dry" in rest or "--no-self" in rest:
         return
@@ -3082,6 +3092,18 @@ def _maybe_offer_takeover(rest, fmt):
         return  # nothing mcptoon manages is registered directly — nothing to ask
 
     from . import welcome as welcome_mod
+
+    # A pre-answered prompt. The plan is still printed first — "listed" is half
+    # of what Write Consent requires, and a scripted caller's log is the only
+    # record the subtraction will ever have.
+    if "--yes" in rest:
+        print("  Routing these through the gateway (--yes):")
+        for row in plan:
+            print(f"    · {row['agent_name']}: {', '.join(row['servers'])}")
+        print("    (Reversible: `mcptoon restore` puts them back.)")
+        print("")
+        _cmd_sync(["--takeover", "--yes"], fmt)
+        return
 
     n_servers = sum(len(row["servers"]) for row in plan)
     n_agents = len(plan)

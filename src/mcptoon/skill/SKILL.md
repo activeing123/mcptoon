@@ -167,6 +167,21 @@ gateway *alongside* the direct entries saves ~nothing (the host keeps loading ev
 upstream schema). Measured on 12 servers / 96 tools: alongside ≈ 39,500 tokens per
 turn, takeover ≈ 2,607.
 
+**One condition: the step needs an answer.** It is a subtraction, so it asks
+first (`[Y/n]`, default yes). An agent running the command has no interactive
+terminal to answer in — that is the normal agent-driven install path — so pass
+the answer explicitly:
+
+```bash
+mcptoon quickstart --yes      # pre-answer: list what it removes, then take over
+mcptoon quickstart --takeover # same thing, scripted form
+mcptoon quickstart --no-self  # servers only; do not wire the gateway at all
+```
+
+Without one of those on a non-interactive stdin, mcptoon prints what is *not*
+being saved and the one command that fixes it, and leaves the config alone —
+never a silent subtraction (Write Consent, `CONTEXT.md`).
+
 **What takeover touches, and what it never touches.** It removes only servers
 mcptoon manages — the ones in the user's mcptoon config. A server the user wrote by
 hand that mcptoon does not know about is left exactly where it is. Before editing

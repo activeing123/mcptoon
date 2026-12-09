@@ -223,3 +223,76 @@ class TestNonInteractiveTakeoverWarning:
              contextlib.redirect_stdout(buf):
             cli_mod._maybe_offer_takeover(["--dry"], "auto")
         assert buf.getvalue() == ""
+
+
+class TestPreAnsweredTakeover:
+    """`--yes` is the caller answering the prompt in advance.
+
+    Measured 2026-12-09: `quickstart --yes` was in the accepted flag set
+    (`cli.py` parser) but `_maybe_offer_takeover` never read it, so a scripted
+    install printed a warning it could not act on and landed on the alongside
+    mount — the exact state the offer exists to prevent. Write Consent wants a
+    subtraction "listed and confirmed once"; a typed `--yes` is that
+    confirmation, so it must apply.
+    """
+
+    _PLAN = [{"agent_name": "Claude Code", "servers": ["rea", "fetch"]}]
+
+    def _call(self, rest, isatty=False, plan=None):
+        called = []
+        buf = io.StringIO()
+        with patch("mcptoon.sync.takeover_plan",
+                   return_value=self._PLAN if plan is None else plan), \
+             patch.object(cli_mod, "_cmd_sync",
+                          side_effect=lambda a, f: called.append(a)), \
+             patch("sys.stdin.isatty", return_value=isatty), \
+             contextlib.redirect_stdout(buf):
+            cli_mod._maybe_offer_takeover(rest, "auto")
+        return buf.getvalue(), called
+
+    def test_yes_applies_the_takeover(self):
+        out, called = self._call(["--yes"])
+        assert called == [["--takeover", "--yes"]], (
+            "--yes must reach sync; printing advice instead is the defect")
+        assert "Reversible" in out
+
+    def test_yes_still_lists_what_it_removes(self):
+        # "listed" is half of the Write Consent requirement, and for a scripted
+        # run the log is the only record the subtraction will ever have.
+        out, _ = self._call(["--yes"])
+        assert "Claude Code" in out
+        assert "rea" in out and "fetch" in out
+
+    def test_yes_beats_the_missing_tty(self):
+        # The whole point: a non-tty caller that said yes must not be treated
+        # as a caller that said nothing.
+        out, called = self._call(["--yes"], isatty=False)
+        assert called == [["--takeover", "--yes"]]
+        assert "Not asking" not in out
+
+    def test_dry_still_wins_over_yes(self):
+        # `--dry` refuses the action itself, not just the prompt.
+        out, called = self._call(["--yes", "--dry"])
+        assert called == [] and out == ""
+
+    def test_no_self_still_wins_over_yes(self):
+        # `--no-self` means "servers only, no gateway" — takeover is the
+        # opposite of that request.
+        out, called = self._call(["--yes", "--no-self"])
+        assert called == [] and out == ""
+
+    def test_yes_with_nothing_to_take_over_is_silent(self):
+        # No plan means no subtraction; there is nothing for a yes to authorise.
+        out, called = self._call(["--yes"], plan=[])
+        assert called == [] and out == ""
+
+    def test_machine_format_still_silent(self):
+        called = []
+        buf = io.StringIO()
+        with patch("mcptoon.sync.takeover_plan", return_value=self._PLAN), \
+             patch.object(cli_mod, "_cmd_sync",
+                          side_effect=lambda a, f: called.append(a)), \
+             patch("sys.stdin.isatty", return_value=False), \
+             contextlib.redirect_stdout(buf):
+            cli_mod._maybe_offer_takeover(["--yes"], "json")
+        assert called == [] and buf.getvalue() == ""
