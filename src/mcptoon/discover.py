@@ -240,6 +240,68 @@ def _scan_windsurf() -> list[dict]:
     return found
 
 
+def _scan_claude_code() -> list[dict]:
+    """Scan Claude Code's user config (`~/.claude.json`) for MCP servers.
+
+    Why this exists: `sync` has written `mcptoon serve` into `.claude.json`
+    since the beginning (`sync.py:_claude_code_path`), but discovery never read
+    that file back — a one-way door. Measured 2026-12-09 on this machine:
+    Claude Code held 19 servers, Claude Desktop 15, and `mcptoon import`
+    reported "Found 13" — the four that existed only in `.claude.json`
+    (`allmcps`, `bsk-tools`, `chrome-devtools`, and a junk `test` row) were
+    invisible to every discovery path. A user who wired one agent and switched
+    to another had to re-add their servers by hand.
+
+    Shape notes, all three seen in the wild on this file:
+      - top level `mcpServers` (the global set)
+      - per-project `projects["<path>"].mcpServers` (project-scoped set)
+      - entries may be `{"type": "http", "url": ...}` instead of a command
+    Both server maps are read; the project-scoped ones are named
+    `<project>:<server>` so they cannot silently overwrite a global entry of
+    the same name. `.claude.json` also carries `NO_PROXY`/`no_proxy` duplicate
+    keys on this machine, which makes `json.loads` keep only the last one —
+    harmless here because we only read `mcpServers`, and the duplicate-key
+    tolerance is why this must not be re-serialized.
+    """
+    found = []
+    candidates = [_home() / ".claude.json"]
+
+    for path in candidates:
+        if not path.exists():
+            continue
+        try:
+            data = json.loads(path.read_text(encoding="utf-8", errors="replace"))
+        except (json.JSONDecodeError, OSError):
+            continue
+        if not isinstance(data, dict):
+            continue
+
+        blocks = [("", data.get("mcpServers"))]
+        projects = data.get("projects")
+        if isinstance(projects, dict):
+            for proj, pdata in projects.items():
+                if isinstance(pdata, dict) and isinstance(pdata.get("mcpServers"), dict):
+                    blocks.append((str(proj), pdata["mcpServers"]))
+
+        for prefix, servers in blocks:
+            if not isinstance(servers, dict):
+                continue
+            for name, cfg in servers.items():
+                server_cfg = _normalize_imported_config(cfg)
+                if not server_cfg:
+                    continue
+                label = f"{prefix}:{name}" if prefix else name
+                found.append({
+                    "name": label,
+                    "config": server_cfg,
+                    "source": "claude-code",
+                    "reason": f"Imported from {path.name}"
+                              + (f" (project {prefix})" if prefix else ""),
+                })
+
+    return found
+
+
 def _normalize_imported_config(cfg: dict) -> dict | None:
     """Normalize a config from external MCP client to mcptoon format.
 
@@ -254,7 +316,28 @@ def _normalize_imported_config(cfg: dict) -> dict | None:
     # Already in mcptoon format
     transport = cfg.get("transport", "")
 
+    # Claude Code spells the transport `type` rather than `transport`
+    # (`{"type": "http", "url": ...}`). Reading only `transport` silently
+    # dropped those rows as "no command and no args" — measured 2026-12-09 on
+    # this machine's `.claude.json`, where `allmcps` and `mcpproxy` are both
+    # `type: http`. Accept either spelling; mcptoon's own key wins when both
+    # are present.
+    if not transport:
+        transport = cfg.get("type", "")
+
     if transport == "http" and "url" in cfg:
+        return {
+            "transport": "http",
+            "url": cfg["url"],
+            "headers": cfg.get("headers", {}),
+        }
+
+    # A bare `{"url": ...}` with no transport/type at all. Claude Code writes
+    # `allmcps` this way (`{"url": "https://allmcps.com/api/mcp"}`) and the
+    # old code fell through to the stdio branch, found no command, and
+    # returned None — the server vanished from discovery while `mcptoon add`
+    # accepted it fine. A URL with no command is unambiguous: it is HTTP.
+    if not transport and "url" in cfg and not cfg.get("command"):
         return {
             "transport": "http",
             "url": cfg["url"],
@@ -322,6 +405,7 @@ def _normalize_imported_config(cfg: dict) -> dict | None:
 IMPORT_CLIENT_ALIASES = {
     "claude": "claude-desktop",
     "claude-desktop": "claude-desktop",
+    "claude-code": "claude-code",
     "cursor": "cursor",
     "cline": "cline",
     "windsurf": "windsurf",
@@ -329,6 +413,7 @@ IMPORT_CLIENT_ALIASES = {
 
 _CLIENT_SCANNERS = {
     "claude-desktop": "_scan_claude_desktop",
+    "claude-code": "_scan_claude_code",
     "cursor": "_scan_cursor",
     "cline": "_scan_cline",
     "windsurf": "_scan_windsurf",
@@ -728,6 +813,7 @@ def auto_discover(
 
     if scan_configs:
         all_findings.extend(_scan_claude_desktop())
+        all_findings.extend(_scan_claude_code())
         all_findings.extend(_scan_cursor())
         all_findings.extend(_scan_cline())
         all_findings.extend(_scan_windsurf())
@@ -749,6 +835,7 @@ def auto_discover(
     # Priority: existing config > claude-desktop > cursor > cline > windsurf > env > local > network > manual
     source_priority = {
         "claude-desktop": 0,
+        "claude-code": 0,
         "cursor": 1,
         "cline": 2,
         "windsurf": 3,

@@ -3110,8 +3110,21 @@ def _maybe_offer_takeover(rest, fmt):
     if not sys.stdin.isatty():
         # Cannot ask, so cannot subtract (CONTEXT.md). Point at the explicit
         # command instead of failing: the offer is a convenience, not a gate.
-        print("  (Non-interactive input — not asking.) To switch later, run:")
-        print("    mcptoon sync --takeover")
+        #
+        # But the reader is left in the state the warning above describes, and
+        # this is the *normal* install path, not an edge case: the README's
+        # recommended onboarding is "just ask your agent", and an agent runs
+        # commands with a non-tty stdin. Measured 2026-12-09: `echo x |` gives
+        # `isatty() == False`, so every agent-driven install lands here. The old
+        # text ("not asking. To switch later, run:") read as a deferral of an
+        # optional nicety, when the truth is that the install now costs *more*
+        # per turn than not installing. Say that, and say what it costs.
+        print("  ⚠ Not asking (no interactive terminal) — and this is not a no-op:")
+        print(f"    your {n_servers} server(s) still load their full schemas directly,")
+        print("    so this install is currently MORE expensive than not having it.")
+        print("    Route them through the gateway with:")
+        print("      mcptoon sync --takeover")
+        print("    (Reversible: `mcptoon restore` puts them back.)")
         print("")
         return
     try:
@@ -6189,7 +6202,16 @@ def _cmd_doctor(rest, json_mode=False):
     # wired) is the common silent case — the agent loads the full catalog native,
     # so nothing is saved until it is wired or `call` is used. Name it with one
     # action. Never bumps `issues`: a not-yet-wired install is a choice, not a fault.
+    #
+    # `_savings_gap` carries that finding down to the summary. Printing the `!`
+    # row above and then "All good! ✓" underneath is a contradiction a reader
+    # resolves in favour of the last line they see: measured 2026-12-09, a
+    # serve-alongside machine printed `! Mode: serve-alongside … nothing is
+    # saved yet` and `All good! ✓` three lines apart. The install is healthy and
+    # the summary must not claim more than that.
     checks += 1
+    _savings_gap = ""      # "" = no gap; else the human reason
+    _savings_action = ""   # the one command that closes it
     try:
         from . import footer as footer_mod
         _dmode = footer_mod.current_mode()
@@ -6198,6 +6220,8 @@ def _cmd_doctor(rest, json_mode=False):
         _dmode, _dfacts = None, {}
     _dfull = (_dfacts or {}).get("tokens_full") or 0
     if _dmode == "direct":
+        _savings_gap = "installed but not wired, so the agent loads the full catalog natively"
+        _savings_action = "mcptoon sync --self"
         emit("warn", "mode", "direct (not wired) — nothing is saved yet",
              f"  ! Mode: direct — installed but not wired, so the agent loads the "
              f"full {_dfull:,} tokens natively.\n"
@@ -6215,6 +6239,10 @@ def _cmd_doctor(rest, json_mode=False):
             _de = int(mode_mod.detect().get("direct_entries") or 0)
         except Exception:
             _de = 0
+        _savings_gap = (f"the gateway is wired, but {_de:,} direct "
+                        f"entr{'y' if _de == 1 else 'ies'} still load the full "
+                        f"{_dfull:,} tokens natively")
+        _savings_action = "mcptoon sync --takeover"
         emit("warn", "mode", "serve-alongside — gateway wired but not taken over",
              f"  ! Mode: serve-alongside — the gateway is wired, but {_de:,} direct "
              f"entr{'y' if _de == 1 else 'ies'} still load the full {_dfull:,} tokens "
@@ -6256,7 +6284,16 @@ def _cmd_doctor(rest, json_mode=False):
     print()
     print(f"  {checks} checks, {issues} issue(s)")
     if issues == 0:
-        print("  All good! ✓")
+        if _savings_gap:
+            # Healthy ≠ saving. Every server answered, and the install is still
+            # delivering none of the saving it exists for. "All good! ✓" here
+            # would be the last line a reader remembers, so the summary states
+            # the whole truth instead: what works, what does not, what closes it.
+            print(f"  All {checks} checks pass, but nothing is saved yet:")
+            print(f"  {_savings_gap}.")
+            print(f"  → close it with: {_savings_action}")
+        else:
+            print("  All good! ✓")
         # A clean bill of health is not the same as "you'd notice it working".
         # Teach the one thing a healthy-but-silent tool never shows: where to
         # watch it do its job. Skip when nothing is registered to serve (a bare
@@ -6265,7 +6302,7 @@ def _cmd_doctor(rest, json_mode=False):
             _wired = _gateway_wired_in()
         except Exception:
             _wired = False
-        if _wired and cfg.presence_enabled():
+        if _wired and cfg.presence_enabled() and not _savings_gap:
             try:
                 _act = usage_mod.activity_summary()
             except Exception:
@@ -6300,7 +6337,7 @@ def _cmd_doctor(rest, json_mode=False):
     # Star hint: once per machine, only on a fully healthy doctor run, and
     # never in CI or when suppressed (MCPTOON_NO_STAR_HINT=1). Terminal-only:
     # the structured outputs other commands serve to scripts are untouched.
-    if issues == 0 and _should_show_star_hint():
+    if issues == 0 and not _savings_gap and _should_show_star_hint():
         print()
         print("  Found this useful? A GitHub star helps others find mcptoon:")
         print("  https://github.com/activeing123/mcptoon")

@@ -1,0 +1,225 @@
+# search-first: 搜过=本仓 src/mcptoon/(discover.py/cli.py/footer.py/mode.py)+现有 tests/ 搜同类测试 候选=无 结论=自建 理由=被测行为是本仓尚未覆盖的三个既有缺陷,无外部实现可复用
+# Tests for the 2026-12-09 "default experience" fixes.
+#
+# Three defects, all measured on a real machine before they were fixed:
+#
+# 1. `doctor` printed `! Mode: serve-alongside … nothing is saved yet` and then
+#    `All good! ✓` three lines later. A reader keeps the last line.
+# 2. `discover` never read Claude Code's `.claude.json`, even though `sync` had
+#    always written to it — so `mcptoon import` on a machine with 19 servers in
+#    Claude Code and 15 in Claude Desktop reported "Found 13".
+# 3. The takeover offer is skipped on a non-tty stdin, which is the *normal*
+#    agent-driven install path, and the old text read as "optional later".
+#
+# Each test below pins one of those, in the shape that would have caught it.
+import contextlib
+import inspect
+import io
+import json
+import os
+from unittest.mock import patch
+
+from mcptoon import cli as cli_mod
+from mcptoon import config as cfg
+from mcptoon import discover as discover_mod
+from mcptoon import manifest as manifest_mod
+from mcptoon.cli import _cmd_doctor
+
+
+def _run_doctor(tmp_path, delivery_mode, direct_entries=0, tools=None):
+    config_file = tmp_path / "config.json"
+    config_file.write_text("{}", encoding="utf-8")
+    tools = tools or {"good": [{"name": "a"}]}
+    servers = {name: {"transport": "stdio"} for name in tools}
+
+    buf = io.StringIO()
+    with patch.object(cfg, "CONFIG_FILE", config_file), \
+         patch.object(cfg, "CACHE_DIR", tmp_path / "cache"), \
+         patch.object(cfg, "load_config", return_value=servers), \
+         patch.object(cfg, "has_config_file", return_value=True), \
+         patch.object(manifest_mod, "get_server_tools",
+                      side_effect=lambda n, use_cache=True: tools[n]), \
+         patch("mcptoon.footer.current_mode", return_value=delivery_mode), \
+         patch("mcptoon.mode.detect",
+               return_value={"mode": delivery_mode,
+                             "direct_entries": direct_entries}), \
+         patch.dict(os.environ, {"MCPTOON_NO_STAR_HINT": "1", "CI": ""}), \
+         contextlib.redirect_stdout(buf):
+        try:
+            _cmd_doctor([])
+        except SystemExit:
+            pass
+    return buf.getvalue()
+
+
+class TestDoctorNeverSaysAllGoodWhenNothingIsSaved:
+    """A healthy install that saves nothing must not end on "All good! ✓"."""
+
+    def test_serve_alongside_summary_names_the_gap(self, tmp_path):
+        out = _run_doctor(tmp_path, "serve-alongside", direct_entries=39)
+        assert "All good!" not in out, (
+            "the mode row already said 'nothing is saved yet'; ending on "
+            "'All good!' is the contradiction this pins")
+        assert "nothing is saved yet" in out
+        assert "mcptoon sync --takeover" in out
+        # It must still say what DID pass, or the reader cannot tell whether
+        # the servers themselves are broken.
+        assert "checks pass" in out
+
+    def test_direct_summary_names_the_gap(self, tmp_path):
+        out = _run_doctor(tmp_path, "direct")
+        assert "All good!" not in out
+        assert "mcptoon sync --self" in out
+
+    def test_a_genuinely_saving_install_still_says_all_good(self, tmp_path):
+        # The fix must not turn every healthy machine into a warning: `serve`
+        # (taken over) and `cli` both save, and both keep the plain summary.
+        for mode in ("serve", "cli"):
+            out = _run_doctor(tmp_path, mode)
+            assert "All good!" in out, f"{mode} saves; it must not be warned about"
+            assert "nothing is saved yet" not in out
+
+    def test_no_star_hint_on_a_no_saving_install(self, tmp_path):
+        # Asking for a GitHub star while telling the reader the install is
+        # costing them more is the wrong note.
+        out = _run_doctor(tmp_path, "serve-alongside", direct_entries=3)
+        assert "A GitHub star helps" not in out
+
+
+class TestDiscoverReadsClaudeCode:
+    """`sync` writes `.claude.json`; discovery must read it back."""
+
+    def _fake_home(self, tmp_path, payload):
+        (tmp_path / ".claude.json").write_text(json.dumps(payload), encoding="utf-8")
+        return patch.object(discover_mod, "_home", return_value=tmp_path)
+
+    def test_global_servers_are_found(self, tmp_path):
+        payload = {"mcpServers": {
+            "my-stdio": {"command": "node", "args": ["srv.js"]},
+        }}
+        with self._fake_home(tmp_path, payload):
+            found = discover_mod._scan_claude_code()
+        names = {f["name"] for f in found}
+        assert "my-stdio" in names
+        assert all(f["source"] == "claude-code" for f in found)
+
+    def test_project_scoped_servers_are_namespaced_not_dropped(self, tmp_path):
+        # A project server must not silently overwrite a global one of the same
+        # name, and must not be invisible either.
+        payload = {
+            "mcpServers": {"shared": {"command": "node", "args": ["g.js"]}},
+            "projects": {
+                "E:/work": {"mcpServers": {"shared": {"command": "node",
+                                                      "args": ["p.js"]}}},
+            },
+        }
+        with self._fake_home(tmp_path, payload):
+            found = discover_mod._scan_claude_code()
+        names = {f["name"] for f in found}
+        assert "shared" in names
+        assert "E:/work:shared" in names
+
+    def test_type_http_entries_are_read(self, tmp_path):
+        # Claude Code spells it `type`, mcptoon spells it `transport`.
+        payload = {"mcpServers": {
+            "remote": {"type": "http", "url": "https://example.test/mcp"},
+        }}
+        with self._fake_home(tmp_path, payload):
+            found = discover_mod._scan_claude_code()
+        assert len(found) == 1
+        assert found[0]["config"]["transport"] == "http"
+        assert found[0]["config"]["url"] == "https://example.test/mcp"
+
+    def test_url_only_entries_are_read(self, tmp_path):
+        # Measured on this machine: `allmcps` is `{"url": ...}` with no type and
+        # no command at all. It used to fall through to the stdio branch, find
+        # no command, and vanish.
+        payload = {"mcpServers": {
+            "allmcps": {"url": "https://allmcps.com/api/mcp"},
+        }}
+        with self._fake_home(tmp_path, payload):
+            found = discover_mod._scan_claude_code()
+        assert len(found) == 1
+        assert found[0]["config"]["transport"] == "http"
+
+    def test_the_gateway_entry_is_dropped(self, tmp_path):
+        # Importing `mcptoon` back into mcptoon's own list is a fork bomb
+        # (measured 2026-10-12). The shared guard must still apply here.
+        payload = {"mcpServers": {
+            "mcptoon": {"command": "python", "args": ["-m", "mcptoon", "serve"]},
+            "real": {"command": "node", "args": ["srv.js"]},
+        }}
+        with self._fake_home(tmp_path, payload):
+            found = discover_mod._scan_claude_code()
+        kept = discover_mod._drop_self_entries(found)
+        assert {f["name"] for f in kept} == {"real"}
+
+    def test_a_missing_file_is_not_an_error(self, tmp_path):
+        with patch.object(discover_mod, "_home", return_value=tmp_path):
+            assert discover_mod._scan_claude_code() == []
+
+    def test_a_corrupt_file_is_not_an_error(self, tmp_path):
+        (tmp_path / ".claude.json").write_text("{not json", encoding="utf-8")
+        with patch.object(discover_mod, "_home", return_value=tmp_path):
+            assert discover_mod._scan_claude_code() == []
+
+    def test_duplicate_env_keys_do_not_break_the_scan(self, tmp_path):
+        # The real file carries `NO_PROXY` and `no_proxy`. json.loads keeps the
+        # last one; what matters is that the scan does not raise.
+        raw = ('{"NO_PROXY": "a", "no_proxy": "b", '
+               '"mcpServers": {"x": {"command": "node", "args": ["s.js"]}}}')
+        (tmp_path / ".claude.json").write_text(raw, encoding="utf-8")
+        with patch.object(discover_mod, "_home", return_value=tmp_path):
+            found = discover_mod._scan_claude_code()
+        assert [f["name"] for f in found] == ["x"]
+
+    def test_import_can_name_the_client(self):
+        # `mcptoon import --from claude-code` must resolve to the scanner.
+        assert discover_mod.IMPORT_CLIENT_ALIASES.get("claude-code") == "claude-code"
+        assert discover_mod._CLIENT_SCANNERS.get("claude-code") == "_scan_claude_code"
+
+    def test_auto_discover_includes_claude_code_findings(self, tmp_path):
+        payload = {"mcpServers": {
+            "from-cc-only": {"command": "node", "args": ["only.js"]},
+        }}
+        with self._fake_home(tmp_path, payload), \
+             patch.object(discover_mod, "_scan_claude_desktop", return_value=[]), \
+             patch.object(discover_mod, "_scan_cursor", return_value=[]), \
+             patch.object(discover_mod, "_scan_cline", return_value=[]), \
+             patch.object(discover_mod, "_scan_windsurf", return_value=[]):
+            result = discover_mod.auto_discover(
+                detect_env=False, detect_local=False, probe_network=False)
+        assert "from-cc-only" in result.servers
+
+
+class TestNonInteractiveTakeoverWarning:
+    """The agent-driven install path must not read as "optional later"."""
+
+    def test_the_warning_says_the_install_costs_more(self):
+        src = inspect.getsource(cli_mod._maybe_offer_takeover)
+        # The old text said "(Non-interactive input — not asking.) To switch
+        # later, run:" — a deferral of a nicety. The truth is a cost.
+        assert "Not asking" in src
+        assert "MORE expensive" in src, (
+            "the non-tty branch must say the install currently costs more, "
+            "not that takeover can be done later")
+        assert "mcptoon restore" in src, "the undo must be named next to the risk"
+
+    def test_no_offer_when_there_is_nothing_to_take_over(self):
+        # An empty plan must stay silent — otherwise every fresh install with no
+        # upstream entries prints a cost warning that does not apply.
+        buf = io.StringIO()
+        with patch("mcptoon.sync.takeover_plan", return_value=[]), \
+             patch("sys.stdin.isatty", return_value=False), \
+             contextlib.redirect_stdout(buf):
+            cli_mod._maybe_offer_takeover([], "auto")
+        assert buf.getvalue() == ""
+
+    def test_dry_run_never_warns(self):
+        buf = io.StringIO()
+        with patch("mcptoon.sync.takeover_plan",
+                   return_value=[{"agent_name": "X", "servers": ["a"]}]), \
+             patch("sys.stdin.isatty", return_value=False), \
+             contextlib.redirect_stdout(buf):
+            cli_mod._maybe_offer_takeover(["--dry"], "auto")
+        assert buf.getvalue() == ""

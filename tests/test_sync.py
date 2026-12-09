@@ -834,7 +834,13 @@ class TestQuickstartTakeoverOffer:
     def test_piped_stdin_never_asks_and_never_subtracts(self):
         out, called = self._call([], isatty=False)
         assert called.call_args is None
-        assert "Non-interactive input" in out
+        # 2026-12-09: the non-tty branch used to say "Non-interactive input —
+        # not asking. To switch later, run:", which reads as an optional
+        # nicety. It is the *normal* agent-driven install path, and the state
+        # it leaves is more expensive than not installing at all, so the text
+        # now says so. The manual command is still the fix.
+        assert "Not asking" in out
+        assert "MORE expensive" in out
         assert "mcptoon sync --takeover" in out              # points at the manual path
 
     def test_dry_run_is_silent(self):

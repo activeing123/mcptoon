@@ -46,8 +46,17 @@ class TestExplainServerError:
         assert reason and step
 
 
-def _run_doctor(tmp_path, tools_by_server):
-    """Run _cmd_doctor with a fake config and fake server tools; return stdout."""
+def _run_doctor(tmp_path, tools_by_server, delivery_mode="serve"):
+    """Run _cmd_doctor with a fake config and fake server tools; return stdout.
+
+    `delivery_mode` is pinned rather than inherited from the machine running the
+    suite. It has to be: `doctor` reads the *real* delivery mode, so on a
+    developer box with a wired gateway these tests saw `serve` while CI saw
+    `direct` — and once the summary started telling the truth about a
+    no-saving install, the same test passed locally and failed in CI. Pinning
+    the mode is the fix; loosening the assertion would have hidden the very
+    contradiction the summary now prevents.
+    """
     config_file = tmp_path / "config.json"
     config_file.write_text("{}", encoding="utf-8")
     cache_dir = tmp_path / "cache"
@@ -62,6 +71,9 @@ def _run_doctor(tmp_path, tools_by_server):
          patch.object(cfg, "load_config", return_value=servers), \
          patch.object(cfg, "has_config_file", return_value=True), \
          patch.object(manifest_mod, "get_server_tools", side_effect=fake_tools), \
+         patch("mcptoon.footer.current_mode", return_value=delivery_mode), \
+         patch("mcptoon.mode.detect",
+               return_value={"mode": delivery_mode, "direct_entries": 0}), \
          patch.dict(os.environ, {"MCPTOON_NO_STAR_HINT": "1", "CI": ""}), \
          contextlib.redirect_stdout(buf):
         try:
