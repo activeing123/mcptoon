@@ -685,6 +685,23 @@ def _detect_local_tools() -> list[dict]:
             })
 
     if has_uvx:
+        # `uv` writes to several fixed locations that have nothing to do with the
+        # project: its cache under %LOCALAPPDATA%, its tool envs under
+        # %APPDATA%\uv\tools, and the interpreter scratch under %TEMP%. On a
+        # machine where any of those is not writable — a locked-down account, a
+        # container, a corporate profile — `uvx` starts and then dies with
+        # `os error 5` while unpacking, so every server we recommended from this
+        # table failed on first launch and `doctor` showed a wall of red crosses.
+        #
+        # Measured 2026-12-10 on an interpreter that could not write %TEMP%:
+        # fetch/time/git all failed with `Failed to install … os error 5 at path
+        # …\.tmpU4FjU0`, and after redirecting the cache it failed again on
+        # `…\AppData\Roaming\uv\tools\.lock`. Redirecting *every* uv directory
+        # into one writable folder made the same server answer an MCP handshake.
+        #
+        # So: point uv at somewhere it can actually write, and only fall back to
+        # skipping the uvx rows when even that is impossible.
+        uv_env = _uv_writable_env()
         for name, command, args, reason, requires, local_module in _UVX_ZERO_CONFIG_SERVERS:
             if requires and _which(requires) is None:
                 continue
@@ -702,18 +719,113 @@ def _detect_local_tools() -> list[dict]:
                 local = _resolve_local_module(local_module)
                 if local is not None:
                     command, args = local[:1], local[1:]
+            cfg_out = {
+                "transport": "stdio",
+                "command": command,
+                "args": args,
+            }
+            # Only stamp the env when the local module path was NOT taken: a
+            # `python -m` entry never invokes uv, so an env block there would be
+            # noise in the user's config.
+            if uv_env and command and str(command[0]).lower().endswith("uvx"):
+                cfg_out["env"] = dict(uv_env)
             found.append({
                 "name": name,
-                "config": {
-                    "transport": "stdio",
-                    "command": command,
-                    "args": args,
-                },
+                "config": cfg_out,
                 "source": "local",
                 "reason": reason,
             })
 
     return found
+
+
+def _writable_dir(candidates) -> Path | None:
+    """First candidate that can actually be created and written, or None.
+
+    A cheap, bounded probe (one mkdir + one file write + unlink, ~0.4 ms warm):
+    it is what tells us whether `uv` can work at all on this machine. Never
+    raises — an unusable candidate just moves to the next one.
+    """
+    for raw in candidates:
+        try:
+            d = Path(raw).expanduser()
+            d.mkdir(parents=True, exist_ok=True)
+            probe = d / ".mcptoon-write-probe"
+            probe.write_text("x", encoding="utf-8")
+            probe.unlink()
+            return d
+        except (OSError, RuntimeError, ValueError):
+            continue
+    return None
+
+
+def _uv_writable_env() -> dict:
+    r"""Env vars that move *every* uv directory into one writable place.
+
+    Returns ``{}`` when uv's normal locations are already fine — the common case,
+    and one that must not add an ``env`` block to anyone's config for no reason.
+
+    `uv` has four independent roots and each fails separately (measured
+    2026-12-10): the cache (``UV_CACHE_DIR``), tool environments
+    (``UV_TOOL_DIR`` / ``UV_TOOL_BIN_DIR``), downloaded interpreters
+    (``UV_PYTHON_INSTALL_DIR``), and the temp scratch (``TMPDIR``/``TMP``/``TEMP``).
+    Redirecting only the cache let ``uvx --help`` pass and still killed the server
+    on ``AppData/Roaming/uv/tools/.lock``.
+    """
+    import os as _os
+    import tempfile as _tempfile
+
+    # Where uv writes by default. If all of these are writable, nothing to do.
+    default_roots = [
+        _os.path.join(_os.environ.get("LOCALAPPDATA") or "", "uv"),
+        _os.path.join(_os.environ.get("APPDATA") or "", "uv"),
+        _tempfile.gettempdir(),
+    ]
+    if all(_dir_writable(p) for p in default_roots if p):
+        return {}
+
+    # Somewhere uv can definitely write: the user's own home first, then temp.
+    home = _os.path.expanduser("~")
+    root = _writable_dir([
+        _os.path.join(home, ".mcptoon", "uv"),
+        _os.path.join(_tempfile.gettempdir(), "mcptoon-uv"),
+        _os.path.join(_os.getcwd(), ".mcptoon-uv"),
+    ])
+    if root is None:
+        return {}
+    # Every directory named here must EXIST before uv is pointed at it: uv does
+    # not create its own TEMP/TMP root, it just writes into it, and a missing
+    # parent fails as `os error 3 系统找不到指定的路径` at a `.tmpXXXX` path
+    # (measured 2026-12-10 — the redirect looked right and uv still died).
+    redirect = {
+        "UV_CACHE_DIR": root / "cache",
+        "UV_TOOL_DIR": root / "tools",
+        "UV_TOOL_BIN_DIR": root / "bin",
+        "UV_PYTHON_INSTALL_DIR": root / "python",
+        "TMPDIR": root / "tmp",
+        "TMP": root / "tmp",
+        "TEMP": root / "tmp",
+    }
+    for path in redirect.values():
+        try:
+            path.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            return {}
+    return {k: str(v) for k, v in redirect.items()}
+
+
+def _dir_writable(path) -> bool:
+    """Can this directory be created/written right now? Never raises."""
+    try:
+        d = Path(path)
+        if not d.is_dir():
+            return False
+        probe = d / ".mcptoon-write-probe"
+        probe.write_text("x", encoding="utf-8")
+        probe.unlink()
+        return True
+    except (OSError, RuntimeError, ValueError):
+        return False
 
 
 def _in_git_repo(start: Path | None = None) -> bool:

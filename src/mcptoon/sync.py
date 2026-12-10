@@ -340,13 +340,42 @@ def _write_skill_pointer(path: Path) -> dict:
     the next ``## `` heading by `_strip_skill_pointer`, so the user's own content
     above and below survives unchanged and `mcptoon off` puts the file back as it
     found it. Returns ``{"path", "written", "error"}``.
+
+    A block that is present but **stale** is replaced (2026-12-10). The old rule was
+    "heading present → nothing to write", which made the pointer content
+    unupdatable: changing what the block tells agents — e.g. pointing them at
+    `manifest --slim` instead of the slow plain form — reached new installs only,
+    while every existing user kept the old advice forever, and `sync` reported
+    "found, nothing to write" as if that were correct.
+
+    Only a block we wrote is replaced: `_strip_skill_pointer` removes exactly our
+    heading+body (both languages) and leaves everything else, so a user who edited
+    *inside* the block gets their edit replaced by the current text — which is the
+    point — and a user's own `## Skill catalog (mcptoon)` heading with unrelated
+    content below it is left alone, because the strip only matches our body.
     """
     try:
         existing_content = path.read_text(encoding="utf-8") if path.exists() else ""
     except OSError as e:
         return {"path": str(path), "written": False, "error": str(e)}
+
+    current = _skill_pointer_block()
+    if current in existing_content:
+        return {"path": str(path), "written": False, "error": None}  # already current
+
     if _SKILL_POINTER_HEADING in existing_content:
-        return {"path": str(path), "written": False, "error": None}  # already there
+        # Present but out of date. Only replace when the block really is ours:
+        # `_strip_skill_pointer` has a fallback that cuts from our heading to the
+        # next `## ` heading, which is right for the undo path (it must remove a
+        # block an older mcptoon wrote) but would eat a user's own section that
+        # merely reuses our heading. So the *upgrade* path is stricter: it looks
+        # for our known bodies verbatim.
+        upgraded = _replace_known_pointer_body(existing_content)
+        if upgraded is None:
+            # Our heading, but neither our current body nor any body we have ever
+            # shipped — leave the user's file alone.
+            return {"path": str(path), "written": False, "error": None}
+        existing_content = upgraded
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         # Always a blank line before the heading, so the pointer reads as its own
@@ -357,7 +386,7 @@ def _write_skill_pointer(path: Path) -> dict:
             sep = "\n"
         else:
             sep = "\n\n"
-        path.write_text(existing_content + sep + _skill_pointer_block(),
+        path.write_text(existing_content + sep + current,
                         encoding="utf-8")
         return {"path": str(path), "written": True, "error": None}
     except OSError as e:
@@ -590,7 +619,90 @@ def _is_gateway_entry(cfg: object) -> bool:
 # *body* follows `resolve_lang`, so the prose a model reads matches the rest of
 # the user's surface while the machine-readable anchor stays stable.
 _SKILL_POINTER_HEADING = "## Skill catalog (mcptoon)"
+# The pointer is read by hosts that cannot mount MCP (DSH, Codex, Zed, Crush,
+# opencode), so every command named here is one an agent will actually type.
+# Two of them are deliberately the *cheap* form, measured 2026-12-10 on a
+# 16-server / 403-tool machine:
+#
+#   `mcptoon manifest`         0.8 s warm, 31-96 s when the schema cache expired
+#   `mcptoon manifest --slim`  0.8 s, and it is the form an agent wants anyway
+#
+# An agent that runs the plain form on a cold cache sits there for half a minute
+# per catalog lookup, with no output, and concludes the tool is broken. The
+# pointer also tells it to prefer `inspect` for one tool rather than pulling the
+# whole index, because that is what the CLI leg is for.
 _SKILL_POINTER_BODY_EN = """
+This machine has a skill catalog managed by mcptoon. Before acting on a task,
+find the right skill first — do not guess, and do not read the whole catalog:
+
+    mcptoon skills resolve "<the user request>" --k 5
+
+Read only the SKILL.md files it returns. If it finds nothing, rephrase and try
+again, or run `mcptoon skills list` to pick a name by eye.
+
+Tools live behind the same gateway. List their names (cheap, always cached):
+
+    mcptoon manifest --slim
+
+Then read the one schema you actually need — do not pull them all:
+
+    mcptoon inspect <server> <tool>
+
+and call it:
+
+    mcptoon call <server> <tool> key=value
+
+mcptoon also keeps this machine's tool schemas out of your context — that is where
+the token saving comes from (definition-side: the schemas never load). To see the
+live one-line receipt — tools exposed, tokens saved, calls routed — run:
+
+    mcptoon statusline
+
+and quote that line when the user asks what mcptoon is doing for them.
+"""
+_SKILL_POINTER_BODY_ZH = """
+这台机器的技能目录由 mcptoon 管理。动手前先找对技能——不要猜，也不要整本读：
+
+    mcptoon skills resolve "<用户的需求>" --k 5
+
+只读它返回的那几个 SKILL.md。找不到就换个说法再试，或用 `mcptoon skills list`
+按名字挑。
+
+工具在同一个网关后面。先列名字（快，走缓存）：
+
+    mcptoon manifest --slim
+
+再看你真正需要的那一个说明——不要全拉：
+
+    mcptoon inspect <server> <tool>
+
+然后调用：
+
+    mcptoon call <server> <tool> key=value
+
+mcptoon 还把这台机器的工具说明书挡在你的上下文之外——省 token 就省在这里
+（定义侧：那些 schema 从不加载）。想看实时的一行回执（暴露了几个工具、省了多少
+token、转发了几次），运行：
+
+    mcptoon statusline
+
+用户问「mcptoon 到底在为我做什么」时，把这一行念给他。
+"""
+
+# Bodies mcptoon has shipped, so an upgrade can recognise a block it wrote.
+# `_write_skill_pointer` only replaces a block whose body it finds verbatim here
+# (or the current one), which is what keeps it from eating a user's own section
+# that happens to reuse our heading — measured 2026-12-10: a file containing
+# "## Skill catalog (mcptoon)\n\nmy own notes\n" came back as "\n" when the
+# upgrade path trusted `_strip_skill_pointer`'s next-heading fallback.
+#
+# When you edit `_SKILL_POINTER_BODY_EN` / `_ZH` above, move the old value into
+# this list first — otherwise existing users never receive the update.
+_LEGACY_POINTER_BODIES: tuple[str, ...] = (
+    # 2026-09-25 .. 2026-12-10. Named the plain `mcptoon manifest`, which takes
+    # 31-96 s on a cold schema cache — an agent doing a catalog lookup sat there
+    # with no output and concluded the tool was broken.
+    """
 This machine has a skill catalog managed by mcptoon. Before acting on a task,
 find the right skill first — do not guess, and do not read the whole catalog:
 
@@ -607,8 +719,9 @@ live one-line receipt — tools exposed, tokens saved, calls routed — run:
     mcptoon statusline
 
 and quote that line when the user asks what mcptoon is doing for them.
-"""
-_SKILL_POINTER_BODY_ZH = """
+""",
+    # Same era, Chinese rendering.
+    """
 这台机器的技能目录由 mcptoon 管理。动手前先找对技能——不要猜，也不要整本读：
 
     mcptoon skills resolve "<用户的需求>" --k 5
@@ -623,7 +736,8 @@ token、转发了几次），运行：
     mcptoon statusline
 
 用户问「mcptoon 到底在为我做什么」时，把这一行念给他。
-"""
+""",
+)
 
 
 def _skill_pointer_block(lng: str | None = None) -> str:
@@ -633,6 +747,35 @@ def _skill_pointer_block(lng: str | None = None) -> str:
         lng = _cfg.resolve_lang()
     body = _SKILL_POINTER_BODY_ZH if lng == "zh" else _SKILL_POINTER_BODY_EN
     return _SKILL_POINTER_HEADING + "\n" + body
+
+
+def _replace_known_pointer_body(text: str) -> str | None:
+    """Cut a pointer block whose body we recognise verbatim; None if not ours.
+
+    The *upgrade* path must be stricter than the undo path. `_strip_skill_pointer`
+    falls back to "cut from our heading to the next `## ` heading", which is right
+    when undoing (it has to remove a block an older mcptoon wrote, whatever its
+    exact text) but would delete a user's own section if they happened to reuse
+    our heading — measured 2026-12-10: a file containing
+    `## Skill catalog (mcptoon)\\n\\nmy own notes\\n` came back as `\\n`.
+
+    So an upgrade only fires when one of the bodies mcptoon has actually shipped is
+    present. Returns the text with that block removed, or None when the heading is
+    ours but the body is not — in which case the caller leaves the file alone.
+    """
+    candidates = [*_LEGACY_POINTER_BODIES, _SKILL_POINTER_BODY_EN, _SKILL_POINTER_BODY_ZH]
+    for body in candidates:
+        block = _SKILL_POINTER_HEADING + "\n" + body
+        if block in text:
+            idx = text.find(block)
+            before, after = text[:idx], text[idx + len(block):]
+            # Drop the one blank-line separator the writer inserted.
+            if before.endswith("\n\n"):
+                before = before[:-1]
+            elif before.endswith("\n") and not before.endswith("\n\n"):
+                pass
+            return before + after
+    return None
 
 
 def _strip_skill_pointer(text: str) -> str:

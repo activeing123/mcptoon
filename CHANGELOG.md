@@ -5,6 +5,68 @@ All notable changes to mcptoon will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.51] - 2026-12-10
+
+**`uvx`-backed servers now work on machines where uv's default directories are
+not writable, and the pointer block agents read can finally be updated.**
+
+Both were found by asking "what does a real install look like for someone else's
+machine", not by reading the code.
+
+### Fixed — uvx on a locked-down machine
+
+- **Every `uvx` server failed on an interpreter that could not write `%TEMP%`.**
+  `fetch`, `time` and `git` are offered as `uvx` entries, and `uv` writes to four
+  independent roots: its cache (`UV_CACHE_DIR`), tool environments
+  (`UV_TOOL_DIR`/`UV_TOOL_BIN_DIR`), downloaded interpreters
+  (`UV_PYTHON_INSTALL_DIR`), and the temp scratch (`TMPDIR`/`TMP`/`TEMP`). On a
+  restricted account, a container, or a corporate profile, each one fails on its
+  own — measured 2026-12-10: `Failed to install … os error 5 at path …\.tmpU4FjU0`,
+  then after redirecting the cache, `…\AppData\Roaming\uv\tools\.lock`, then
+  `os error 3 系统找不到指定的路径` at the redirect target because **uv does not
+  create its own TEMP root**.
+
+  The first `doctor` a new user runs therefore showed a wall of red crosses about
+  servers mcptoon had recommended for them.
+
+  `discover` now probes uv's default roots once (~0.4 ms), and when one is not
+  writable it stamps an `env` block into the server entry pointing every uv root at
+  `~/.mcptoon/uv/`, creating those directories first. Verified end to end: the same
+  `mcp-server-time` that failed now answers an MCP `initialize` handshake.
+
+  The common case is untouched: when uv's defaults are writable the probe returns
+  `{}` and **no `env` block is added to anyone's config**.
+
+### Fixed — the agent pointer can be updated
+
+- **A stale pointer block was never replaced.** `sync` treated "the heading
+  `## Skill catalog (mcptoon)` is present" as "nothing to write", which made the
+  block's *content* unupdatable: any change reached new installs only, while every
+  existing user kept the old advice forever — and `sync` reported "found, nothing
+  to write" as if that were correct.
+
+  The block is what tells MCP-incapable hosts (DSH, Codex, Zed, Crush, opencode)
+  how to reach the tools, so this mattered: the old text pointed at
+  `mcptoon manifest`, which takes **31-96 s** on an expired schema cache, while
+  `manifest --slim` is 0.8 s. An agent doing a catalog lookup on a cold cache sat
+  there with no output and concluded the tool was broken.
+
+  An upgrade now replaces a block whose body mcptoon recognises **verbatim** from
+  its shipped history (`_LEGACY_POINTER_BODIES`), so a user's own section that
+  reuses our heading is never touched — measured: a file containing
+  `## Skill catalog (mcptoon)\n\nmy own notes\n` survived unchanged, where trusting
+  the undo path's next-heading fallback would have reduced it to `\n`.
+
+  The new block also tells agents to `inspect` one tool rather than pulling the
+  whole index, and to `call` through the CLI.
+
+  Verified end to end on an existing install: old block → `sync --self` (0.4 s) →
+  new block present, old text gone, the user's own section intact, and a second run
+  is a no-op.
+
+  **When editing the block's text, move the old body into `_LEGACY_POINTER_BODIES`
+  first**, or existing users will not receive the change.
+
 ## [0.8.50] - 2026-12-10
 
 **Two rules, applied across the whole CLI: no decorative code may block a

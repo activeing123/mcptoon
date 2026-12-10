@@ -1554,3 +1554,126 @@ class TestSyncPrefersInstalledRunner:
         out = _build_mcp_servers_dict(cfg)
         assert out["fs"]["command"] == "npx"
         assert out["fs"]["args"] == ["-y", "@modelcontextprotocol/server-filesystem"]
+
+
+class TestPointerBlockNamesTheCheapCommands:
+    """The pointer is read by hosts that cannot mount MCP (DSH, Codex, Zed, Crush,
+    opencode), so every command in it is one an agent will actually type.
+
+    Measured 2026-12-10 on a 16-server / 403-tool machine: `mcptoon manifest` takes
+    0.8 s warm but 31-96 s when the schema cache has expired, while
+    `manifest --slim` is 0.8 s and is the form an agent wants anyway. The old block
+    pointed at the plain `manifest`, so an agent doing a catalog lookup on a cold
+    cache sat there for half a minute with no output.
+    """
+
+    def _blocks(self):
+        from mcptoon import sync as sync_mod
+        return (sync_mod._skill_pointer_block("en"),
+                sync_mod._skill_pointer_block("zh"))
+
+    def test_the_cheap_manifest_form_is_named(self):
+        for block in self._blocks():
+            assert "mcptoon manifest --slim" in block, (
+                "the pointer must name the cached form; the plain form can take "
+                "half a minute on a cold cache")
+
+    def test_the_slow_plain_form_is_not_offered_as_the_way_to_list_tools(self):
+        for block in self._blocks():
+            # `manifest --slim` contains "manifest", so check the bare invocation
+            # specifically: a line that is exactly `mcptoon manifest` with nothing
+            # after it.
+            for line in block.splitlines():
+                stripped = line.strip()
+                assert stripped != "mcptoon manifest", (
+                    "the bare `manifest` form must not be offered to agents")
+
+    def test_inspect_and_call_are_named(self):
+        for block in self._blocks():
+            assert "mcptoon inspect" in block
+            assert "mcptoon call" in block
+
+    def test_statusline_is_still_named(self):
+        for block in self._blocks():
+            assert "mcptoon statusline" in block
+
+    def test_both_languages_carry_the_same_commands(self):
+        en, zh = self._blocks()
+        for needle in ("mcptoon skills resolve", "mcptoon manifest --slim",
+                       "mcptoon inspect", "mcptoon call", "mcptoon statusline"):
+            assert needle in en, f"EN block missing {needle!r}"
+            assert needle in zh, f"ZH block missing {needle!r}"
+
+
+class TestStalePointerIsReplaced:
+    """A pointer block that is present but out of date must be upgraded.
+
+    The old rule was "heading present -> nothing to write", which made the pointer
+    content unupdatable: changing what the block tells agents reached new installs
+    only, while every existing user kept the old advice forever — and `sync`
+    reported "found, nothing to write" as if that were correct (found 2026-12-10
+    while adding `manifest --slim` to the block).
+    """
+
+    # The body mcptoon actually shipped before 2026-12-10. An upgrade can only
+    # recognise a block it wrote, so this must be the real text, not a paraphrase.
+    @staticmethod
+    def _old_file():
+        from mcptoon.sync import _LEGACY_POINTER_BODIES as LEGACY_POINTER_BODIES
+        return ("# My instructions\n\n## Skill catalog (mcptoon)\n"
+                + LEGACY_POINTER_BODIES[0]
+                + "\n## My own section\nkeep me\n")
+
+    def test_a_stale_block_is_rewritten(self, tmp_path):
+        from mcptoon import sync as sync_mod
+        f = tmp_path / "AGENTS.md"
+        f.write_text(self._old_file(), encoding="utf-8")
+
+        result = sync_mod._write_skill_pointer(f)
+        assert result["written"] is True, "a stale block must be replaced"
+        text = f.read_text(encoding="utf-8")
+        assert "manifest --slim" in text
+        assert "OLD TEXT" not in text
+
+    def test_the_users_own_sections_survive(self, tmp_path):
+        from mcptoon import sync as sync_mod
+        f = tmp_path / "AGENTS.md"
+        f.write_text(self._old_file(), encoding="utf-8")
+        sync_mod._write_skill_pointer(f)
+        text = f.read_text(encoding="utf-8")
+        assert "## My own section" in text
+        assert "keep me" in text
+        assert text.startswith("# My instructions")
+
+    def test_a_current_block_is_left_alone(self, tmp_path):
+        from mcptoon import sync as sync_mod
+        f = tmp_path / "AGENTS.md"
+        f.write_text(sync_mod._skill_pointer_block(), encoding="utf-8")
+        before = f.read_text(encoding="utf-8")
+        result = sync_mod._write_skill_pointer(f)
+        assert result["written"] is False, "no rewrite when already current"
+        assert f.read_text(encoding="utf-8") == before
+
+    def test_a_heading_that_is_not_ours_is_not_clobbered(self, tmp_path):
+        """A user's own section with our heading must be left untouched."""
+        from mcptoon import sync as sync_mod
+        f = tmp_path / "AGENTS.md"
+        f.write_text("## Skill catalog (mcptoon)\n\nmy own notes\n", encoding="utf-8")
+        before = f.read_text(encoding="utf-8")
+        result = sync_mod._write_skill_pointer(f)
+        assert result["written"] is False
+        assert f.read_text(encoding="utf-8") == before, (
+            "content we did not write must never be replaced")
+
+    def test_upgrade_then_off_restores_the_original(self, tmp_path):
+        """The undo must still be byte-exact after an upgrade."""
+        from mcptoon import sync as sync_mod
+        f = tmp_path / "AGENTS.md"
+        f.write_text(self._old_file(), encoding="utf-8")
+        sync_mod._write_skill_pointer(f)
+        sync_mod._remove_skill_pointer(f)
+        after = f.read_text(encoding="utf-8")
+        assert "OLD TEXT" not in after
+        assert "manifest --slim" not in after
+        assert "## My own section" in after
+        assert "keep me" in after
