@@ -32,8 +32,34 @@ class TestCelebrationNamesUnreachableServers:
     def test_a_dead_server_is_not_counted_as_ready(self):
         """The reproduction: 1 working server + 1 dead one said "across 2 servers"."""
         out = self._celebration(11, 2, 1)
-        assert "11 tools ready across 1 server (1 could not start)" in out
+        assert "11 tools ready across 1 server" in out
         assert "across 2 servers" not in out
+
+    def test_the_celebration_never_confesses_inside_the_party_line(self):
+        """A success sentence carrying a failure in parentheses reads as success.
+
+        Until 2026-12-10 this line was
+        "🎉 26 tools ready across 3 servers (2 could not start)!" on a clean
+        install. The failure now gets its own block (`_quickstart_unreachable_note`)
+        so the payoff line stays a payoff line.
+        """
+        out = self._celebration(11, 2, 1)
+        assert "could not start" not in out
+
+    def test_the_separate_block_names_the_servers_that_failed(self):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            cli._quickstart_unreachable_note(["fetch", "time"])
+        out = buf.getvalue()
+        assert "2 servers did not start" in out
+        assert "fetch, time" in out
+        assert "mcptoon inspect" in out, "it must point at the command that names the cause"
+
+    def test_the_separate_block_is_silent_when_nothing_failed(self):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            cli._quickstart_unreachable_note([])
+        assert buf.getvalue() == ""
 
     def test_no_tail_when_everything_started(self):
         out = self._celebration(37, 5, 0)
@@ -49,6 +75,13 @@ class TestCelebrationNamesUnreachableServers:
         assert cli._manifest_unreachable_count({}) == 0
         assert cli._manifest_unreachable_count(None) == 0
         assert cli._manifest_unreachable_count("x") == 0
+
+    def test_unreachable_servers_names_them(self):
+        assert cli._manifest_unreachable_servers(
+            {"dead": [{"error": "boom"}], "good": [{"name": "x"}]}) == ["dead"]
+        assert cli._manifest_unreachable_servers(
+            {"b": [{"error": "x"}], "a": [{"error": "y"}]}) == ["a", "b"]
+        assert cli._manifest_unreachable_servers({}) == []
 
 
 # ─── a failed start must not be indistinguishable from an empty server ───

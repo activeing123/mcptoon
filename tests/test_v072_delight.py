@@ -109,14 +109,24 @@ class _A1Celebration(unittest.TestCase):
         self.assertEqual(cli._manifest_unreachable_count(None), 0)
         self.assertEqual(cli._manifest_unreachable_count("x"), 0)
 
-    def test_celebration_names_the_servers_that_could_not_start(self):
+    def test_celebration_excludes_servers_that_could_not_start(self):
+        """The payoff line counts only servers that answered.
+
+        The failure used to ride along in parentheses on the same line
+        ("… across 1 server (1 could not start)"); since 2026-12-10 it gets its
+        own block (`_quickstart_unreachable_note`) so the party line stays a
+        party line. This test pins the count, which is the part that must not
+        regress.
+        """
         import io
         import contextlib
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
             cli._quickstart_celebration(11, 2, unreachable=1)
         out = buf.getvalue()
-        self.assertIn("11 tools ready across 1 server (1 could not start)", out)
+        self.assertIn("11 tools ready across 1 server", out)
+        self.assertNotIn("across 2 servers", out)
+        self.assertNotIn("could not start", out)
 
     def test_celebration_pluralises_one_ready_server(self):
         import io

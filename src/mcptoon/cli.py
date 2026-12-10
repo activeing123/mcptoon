@@ -2824,12 +2824,37 @@ def _cmd_quickstart(rest, fmt="auto"):
     # and the install leaves no trace. Registering it here (and in `sync`) is
     # what a user actually notices.
     if not is_dry:
-        from .sync import sync_to_all, format_sync_report
+        from .sync import sync_to_all, format_sync_report, takeover_plan
         print("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
         print("  Registering mcptoon in your agents...")
         print("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
+        # ── Fresh machine: go straight to the saving mode (decided 2026-12-10) ──
+        # The plain sync below writes every managed server into each agent as a
+        # *direct* entry, and `_maybe_offer_takeover` then finds those entries,
+        # warns "you are not saving tokens yet" about a state this same run
+        # created two lines earlier, and removes them again. Measured on a clean
+        # install with an empty Claude Desktop config: 133 lines of output, a red
+        # alarm at line 78, and "saving is on" at line 133. The alarm was true of
+        # the intermediate state and false of the outcome, which is worse than
+        # either being wrong alone — the user reads the alarm and stops.
+        #
+        # `takeover_plan()` computed *before* this sync answers the only question
+        # that matters: did the user already have servers registered directly?
+        # No plan means nothing pre-existing to subtract, so there is no consent
+        # to obtain and no reason to write the expensive shape at all — sync with
+        # `takeover=True` and the gateway is the only entry from the first
+        # second. A machine that *does* have direct entries keeps the existing
+        # path: sync, then list what would be removed, then ask.
+        _pre_existing = []
+        if include_self:
+            try:
+                _pre_existing = takeover_plan()
+            except Exception:
+                _pre_existing = []
+        _fresh = include_self and not _pre_existing
         try:
-            results = sync_to_all(dry_run=False, include_self=include_self)
+            results = sync_to_all(dry_run=False, include_self=include_self,
+                                  takeover=_fresh)
             print(format_sync_report(results, dry_run=False))
             written = sum(1 for r in results if r.get("written"))
             if written and include_self:
@@ -2914,6 +2939,7 @@ def _cmd_quickstart(rest, fmt="auto"):
     # Step 5: The "aha moment" — show slim manifest
     tool_count = None
     unreachable = 0
+    unreachable_names = []
     if not is_dry:
         print("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
         print("  Your tools (names only \u2014 the default manifest tier):")
@@ -2921,7 +2947,8 @@ def _cmd_quickstart(rest, fmt="auto"):
         try:
             manifest = manifest_mod.get_manifest(use_cache=False)
             tool_count = _manifest_tool_count(manifest)
-            unreachable = _manifest_unreachable_count(manifest)
+            unreachable_names = _manifest_unreachable_servers(manifest)
+            unreachable = len(unreachable_names)
             slim_output = manifest_mod.format_manifest(manifest, full=False)
             if slim_output.strip():
                 print(slim_output)
@@ -2934,6 +2961,7 @@ def _cmd_quickstart(rest, fmt="auto"):
     print("")
     if not is_dry:
         _quickstart_celebration(tool_count, result.count, unreachable)
+        _quickstart_unreachable_note(unreachable_names)
         # The one moment the token tradeoff is legible: the servers were just
         # registered, the user can still say no for free, and the warning is about
         # a number they care about. Off for --dry, machine formats and --no-self.
@@ -3013,25 +3041,64 @@ def _manifest_unreachable_count(manifest) -> int:
     return dead
 
 
+def _manifest_unreachable_servers(manifest) -> list[str]:
+    """Names of servers in a `get_manifest()` result that never answered.
+
+    Same detection as `_manifest_unreachable_count`, but returns the names so the
+    payoff block can say *which* ones failed. Added 2026-12-10: on a clean
+    install the celebration read "🎉 26 tools ready across 3 servers (2 could not
+    start)!" — a party and a failure in one sentence, naming neither the two nor
+    the reason, at the one moment a new user decides whether this thing works.
+    """
+    if not isinstance(manifest, dict):
+        return []
+    dead = []
+    for name, value in manifest.items():
+        if not isinstance(value, list) or not value:
+            continue
+        if all(isinstance(t, dict) and "error" in t for t in value):
+            dead.append(str(name))
+    return sorted(dead)
+
+
+def _quickstart_unreachable_note(names) -> None:
+    """Say plainly that some servers did not start, and what usually fixes it.
+
+    Deliberately not folded into the celebration line: a success sentence that
+    carries a failure in parentheses gets read as success. This block is separate,
+    starts with `!`, and points at the command that names the real cause instead
+    of guessing at one.
+    """
+    if not names:
+        return
+    n = len(names)
+    print("")
+    print(f"  ! {n} server{'s' if n != 1 else ''} did not start: {', '.join(names)}")
+    print("    Most often this is the first run: uvx/npx has to download the")
+    print("    package, and a slow connection times out before it can answer.")
+    print("    Nothing is broken on your side — run this again in a minute, or")
+    print("    see the real reason it printed:  mcptoon inspect <server>")
+
+
 def _quickstart_celebration(tool_count, server_count, unreachable=0):
     """A1: the payoff block after a successful quickstart.
 
     Zero-config feel: big number, one-line status, one clear next action.
-    ``unreachable`` is how many of ``server_count`` never started; when any did,
-    the line names it instead of implying every server is usable (2026-10-02).
+    ``unreachable`` is how many of ``server_count`` never started; those are
+    removed from the server count here and reported separately by
+    `_quickstart_unreachable_note`, so this line never both celebrates and
+    confesses (2026-12-10; before that it read
+    "🎉 26 tools ready across 3 servers (2 could not start)!").
     """
     line = "━" * 54
     ready = max(0, server_count - unreachable)
-    tail = f" ({unreachable} could not start)" if unreachable else ""
     noun = "server" if ready == 1 else "servers"
+    print(line)
     if tool_count:
-        print(line)
-        print(f"  🎉  {tool_count} tools ready across {ready} {noun}{tail}!")
-        print(line)
+        print(f"  🎉  {tool_count} tools ready across {ready} {noun}!")
     else:
-        print(line)
-        print(f"  🎉  {ready} MCP {noun} configured — you're set{tail}!")
-        print(line)
+        print(f"  🎉  {ready} MCP {noun} configured — you're set!")
+    print(line)
     print("")
     print("  Now you can:")
     print("    mcptoon status  # what's here, and what it saves")

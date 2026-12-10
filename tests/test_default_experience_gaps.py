@@ -698,3 +698,71 @@ class TestStatuslineAndFooterAgree:
             assert ("no saving" not in badge) == ("no saving" not in line), (
                 f"shell={shell}: badge={badge!r} footer={line!r} disagree on "
                 "whether this reader is saving")
+
+
+class TestFreshMachineNeverSeesTheAlarm:
+    """On a machine that had no direct entries, `quickstart` used to alarm.
+
+    Measured 2026-12-10 on a clean install with an empty Claude Desktop config:
+    133 lines of output, a red "⚠ mcptoon is not saving tokens yet" at line 78,
+    and "✓ Mode: serve — saving is on" at line 133. The alarm was true of the
+    intermediate state (sync writes the discovered servers as direct entries) and
+    false of the outcome (takeover removes them again) — the user reads the alarm
+    and stops reading.
+
+    Mechanism: `takeover_plan()` is consulted *before* the sync. Empty plan means
+    nothing pre-existing to subtract, so there is no consent to obtain and no
+    reason to write the expensive shape at all — sync runs with takeover=True and
+    the gateway is the only entry from the first second.
+    """
+
+    def _run(self, plan):
+        import contextlib
+        import io
+        import mcptoon.cli as cli_mod
+        from mcptoon import config as cfg_mod
+        from mcptoon import discover as disc_mod
+        from mcptoon import manifest as manifest_mod
+        from mcptoon import sync as sync_mod
+
+        class _R:
+            count = 2
+            servers = {"fetch": {"transport": "stdio"}, "time": {"transport": "stdio"}}
+            sources = {"fetch": ["local"], "time": ["local"]}
+            reasons = {"fetch": "zero-config", "time": "zero-config"}
+
+            def summary(self):
+                return "Discovered 2 MCP server(s):"
+
+        buf = io.StringIO()
+        with patch.object(disc_mod, "auto_discover", return_value=_R()), \
+             patch.object(cfg_mod, "merge_servers", return_value=(2, 0, [])), \
+             patch.object(cfg_mod, "save_config"), \
+             patch.object(cfg_mod, "has_config_file", return_value=False), \
+             patch.object(cfg_mod, "takeover_consent", return_value="accepted"), \
+             patch.object(sync_mod, "takeover_plan", return_value=plan), \
+             patch.object(sync_mod, "sync_to_all", return_value=[]) as sync_mock, \
+             patch.object(sync_mod, "format_sync_report", return_value=""), \
+             patch.object(manifest_mod, "get_manifest",
+                          side_effect=RuntimeError("no servers running")), \
+             patch.object(cli_mod, "_cmd_sync"):
+            with contextlib.redirect_stdout(buf):
+                cli_mod._cmd_quickstart([])
+        return buf.getvalue(), sync_mock
+
+    def test_an_empty_plan_is_wired_straight_to_the_gateway(self):
+        out, sync_mock = self._run([])
+        kwargs = sync_mock.call_args.kwargs
+        assert kwargs.get("takeover") is True, (
+            "with nothing pre-existing to subtract there is no consent to obtain; "
+            "writing the direct entries first only to remove them is the bug")
+        assert "not saving tokens yet" not in out
+
+    def test_pre_existing_entries_still_get_the_consent_flow(self):
+        plan = [{"agent_id": "claude-desktop", "agent_name": "Claude Desktop",
+                 "path": "/tmp/c.json", "servers": ["fetch", "time"]}]
+        out, sync_mock = self._run(plan)
+        kwargs = sync_mock.call_args.kwargs
+        assert kwargs.get("takeover") is False, (
+            "a machine that already had direct entries must still be asked before "
+            "they are removed")

@@ -5,6 +5,41 @@ All notable changes to mcptoon will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.49] - 2026-12-10
+
+**A first install on a machine with no servers no longer raises a false alarm,
+and the payoff line no longer celebrates and confesses in one sentence.**
+
+### Fixed
+
+- **`quickstart` on a fresh machine no longer prints "you are not saving tokens
+  yet" about a state it created itself.** The plain sync wrote every discovered
+  server into each agent as a *direct* entry; the takeover offer then found those
+  entries, warned that the user was not saving, and removed them again. Measured
+  on a clean install with an empty Claude Desktop config: **133 lines of output,
+  a red alarm at line 78, and "✓ Mode: serve — saving is on" at line 133.** The
+  alarm was true of the intermediate state and false of the outcome, which is
+  worse than either being wrong alone — the reader stops at the alarm.
+
+  `takeover_plan()` is now consulted *before* the sync. An empty plan means
+  nothing pre-existing to subtract, so there is no consent to obtain and no
+  reason to write the expensive shape at all: sync runs with `takeover=True` and
+  the gateway is the only entry from the first second. Same machine now:
+  **80 lines, zero alarms, `mcptoon` alone in the config file**, `doctor --strict`
+  → `11 checks, 0 issue(s)` → exit 0.
+
+  A machine that *does* already have direct entries keeps the existing path —
+  sync, list what would be removed, ask — because that subtraction is the user's
+  data and Write Consent still governs it.
+
+- **The celebration no longer carries a failure in parentheses.** It read
+  `🎉 26 tools ready across 3 servers (2 could not start)!` — a party and a
+  confession in one sentence, naming neither the two servers nor the reason, at
+  the exact moment a new user decides whether this works. The payoff line now
+  counts only servers that answered, and a separate block names the ones that did
+  not, explains the usual cause (a first-run `uvx`/`npx` download timing out), and
+  points at `mcptoon inspect <server>` for the real reason rather than guessing.
+
 ## [0.8.48] - 2026-12-09
 
 **The repository gate from 0.8.47 was itself wrong on Windows: it followed a
