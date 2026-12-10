@@ -55,6 +55,7 @@ import re
 import secrets
 import ssl
 import sys
+from .config import unique_scratch
 import time
 import urllib.error
 import urllib.parse
@@ -138,8 +139,7 @@ def save_token(name: str, ts: TokenSet) -> None:
     # Unique temp name: a fixed ".tmp" meant two concurrent `auth refresh`/`login`
     # for the same name shared one scratch file — the loser's os.replace raised
     # FileNotFoundError, or an interleaved write stored a corrupt token set.
-    import tempfile
-    fd, _tmp = tempfile.mkstemp(dir=str(path.parent), prefix=".tok-", suffix=".tmp")
+    fd, _tmp = unique_scratch(path.parent, ".tok-", ".tmp")
     tmp = Path(_tmp)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:

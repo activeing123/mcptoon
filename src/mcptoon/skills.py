@@ -63,6 +63,14 @@ from .config import CONFIG_DIR
 
 INDEX_VERSION = 1
 
+# Every short-lived helper we shell out to (mklink, git add/commit/cat-file) gets
+# a deadline. None of these can legitimately take this long, and a helper that
+# hangs — a locked index, a credential prompt waiting on a terminal that is not
+# there, an antivirus hold — would otherwise block the command that called it
+# forever. `mcptoon skills sync` runs inside agent sessions; a silent hang there
+# is worse than a reported failure.
+_GIT_TIMEOUT = 30.0
+
 
 # ═══════════════════════════════════════════════════
 # Paths
@@ -1698,7 +1706,7 @@ def _make_link(src: Path, dst: Path) -> None:
     if os.name == "nt":
         r = subprocess.run(["cmd", "/c", "mklink", "/J", str(dst), str(src)],
                            capture_output=True, text=True,
-                           encoding="utf-8", errors="replace")
+                           encoding="utf-8", errors="replace", timeout=_GIT_TIMEOUT)
         if r.returncode != 0:
             raise OSError((r.stderr or r.stdout).strip() or "mklink failed")
     else:
@@ -2123,12 +2131,12 @@ def _git_tombstone(source: Path, rel_path: str, message: str) -> tuple[bool, str
     rel = os.path.relpath(source / rel_path, repo).replace("\\", "/")
     add = subprocess.run(["git", "add", "-A", "--", rel], cwd=str(repo),
                          capture_output=True, text=True,
-                         encoding="utf-8", errors="replace")
+                         encoding="utf-8", errors="replace", timeout=_GIT_TIMEOUT)
     if add.returncode != 0:
         return False, (add.stderr or add.stdout).strip()[:200]
     commit = subprocess.run(["git", "commit", "-m", message, "--", rel],
                             cwd=str(repo), capture_output=True, text=True,
-                            encoding="utf-8", errors="replace")
+                            encoding="utf-8", errors="replace", timeout=_GIT_TIMEOUT)
     if commit.returncode != 0:
         out = (commit.stderr or commit.stdout).strip()
         if "nothing to commit" in out or "no changes added" in out:
@@ -2155,7 +2163,7 @@ def _tracked_in_head(repo: Path, rel: str) -> bool:
     a skill. Mirrors the guard in the incumbent sync script (sync_skills.py).
     """
     try:
-        r = subprocess.run(["git", "cat-file", "-e", f"HEAD:{rel}"], cwd=str(repo),
+        r = subprocess.run(["git", "cat-file", "-e", f"HEAD:{rel}"], cwd=str(repo), timeout=_GIT_TIMEOUT,
                            capture_output=True, text=True,
                            encoding="utf-8", errors="replace")
     except (OSError, subprocess.SubprocessError):
@@ -2220,7 +2228,7 @@ def misdelete_guard(source: Path, graveyard: Path | None = None) -> list[str]:
         r = subprocess.run(
             ["git", "ls-tree", "-r", "HEAD", "--", rel or "."],
             cwd=str(repo), capture_output=True, text=True,
-            encoding="utf-8", errors="replace")
+            encoding="utf-8", errors="replace", timeout=_GIT_TIMEOUT)
     except (OSError, subprocess.SubprocessError):
         return []
     if r.returncode != 0:
@@ -2279,7 +2287,7 @@ def _git_uncommitted_deletions(source: Path) -> list[str]:
         # CLI's flag registry does not own.
         r = subprocess.run(["git", "status", "-s", "--", rel or "."],
                            cwd=str(repo), capture_output=True, text=True,
-                           encoding="utf-8", errors="replace")
+                           encoding="utf-8", errors="replace", timeout=_GIT_TIMEOUT)
     except (OSError, subprocess.SubprocessError):
         return []
     if r.returncode != 0:
@@ -2944,11 +2952,23 @@ def _cmd_skills(rest: list[str], fmt: str, head_n: int = 0, max_chars: int = 0,
         # A view that failed to write is a failed sync: the skill is not in that
         # agent's folder, so that agent will not see it. The report already
         # prints `⚠ {error}` per failed action, but the command exited 0, so a
-        # script or an agent read "published" (measured 2026-12-09). Exit 1 on
-        # any recorded error; a dry run records none, so previews stay 0.
+        # script or an agent read "published" (measured 2026-12-09).
+        #
+        # The errors live one level down: `sync_skills` returns
+        # `{"source", "skills", "views", "dryRun"}` and each `views[view]` is the
+        # list of per-skill actions, each possibly carrying `error`. The first
+        # version of this fix read `report.get("actions")` — a key that does not
+        # exist — so `errors` was always empty and the `exit(1)` below was dead
+        # code (found 2026-12-10 while auditing exit codes). Read the real shape,
+        # and keep the nested `str(view)` keys in mind: they are paths, not ids.
         try:
-            errors = [a for a in (report.get("actions") or [])
-                      if isinstance(a, dict) and a.get("error")]
+            errors = []
+            for acts in (report.get("views") or {}).values():
+                if isinstance(acts, dict):
+                    acts = [acts]
+                for a in acts or []:
+                    if isinstance(a, dict) and a.get("error"):
+                        errors.append(a)
         except Exception:
             errors = []
         if errors:

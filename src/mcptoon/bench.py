@@ -148,8 +148,61 @@ def _tokenizer():
             return max(1, round(len(text) / 4))
         return encode, "chars/4 estimate", False
 
-    enc = tiktoken.get_encoding("cl100k_base")
+    # `get_encoding` can download its BPE file on first use, and tiktoken does
+    # that with `requests.get(blobpath)` — **no timeout** (`tiktoken/load.py:17`
+    # in 0.12.0, read from the installed source). This function sits on the path
+    # every single command walks (`cli._emit_footer` -> `footer.block` ->
+    # `footer.facts` -> `_catalog_token_totals` -> here), so a cache miss on a
+    # machine with no network, a blackholed route, or a blocked CDN would hang
+    # every mcptoon command forever with no output.
+    #
+    # The cache normally exists (data-gym-cache under %TEMP%), which is why this
+    # has never been observed — but "the download is cached" is not a property we
+    # control: %TEMP% gets cleared, and a restricted account cannot write it at
+    # all (that exact condition caused the 2026-12-10 mkstemp hang).
+    #
+    # So the download is bounded by a watchdog thread. The tokenizer is cosmetic
+    # — a savings *figure* — and the fallback is a documented, labelled estimate,
+    # so degrading is strictly better than blocking.
+    enc = _load_encoding_with_deadline(tiktoken)
+    if enc is None:
+        def encode(text: str) -> int:
+            return max(1, round(len(text) / 4))
+        return encode, "chars/4 estimate", False
     return (lambda text: len(enc.encode(text))), "tiktoken cl100k_base", True
+
+
+# How long a first-use tiktoken download may take before the footer falls back to
+# the chars/4 estimate. A local cache hit returns in microseconds; this only ever
+# bounds a network fetch.
+_TOKENIZER_LOAD_TIMEOUT = 2.0
+
+
+def _load_encoding_with_deadline(tiktoken):
+    """`tiktoken.get_encoding("cl100k_base")`, or None if it takes too long.
+
+    Runs the load in a daemon thread and waits at most
+    `_TOKENIZER_LOAD_TIMEOUT`. A daemon thread that is still blocked when we give
+    up dies with the process, so a stuck `requests.get` cannot keep the CLI alive.
+
+    Returns None on timeout or any error — the caller substitutes the estimate.
+    """
+    import threading
+
+    result: dict = {}
+
+    def _load():
+        try:
+            result["enc"] = tiktoken.get_encoding("cl100k_base")
+        except BaseException as exc:  # noqa: BLE001 - any failure means "no exact"
+            result["err"] = exc
+
+    t = threading.Thread(target=_load, name="mcptoon-tiktoken-load", daemon=True)
+    t.start()
+    t.join(_TOKENIZER_LOAD_TIMEOUT)
+    if t.is_alive():
+        return None
+    return result.get("enc")
 
 
 def _pct(part: int, whole: int):

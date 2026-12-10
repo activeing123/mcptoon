@@ -252,6 +252,30 @@ def reduce_stdout(text: str, *, max_output: int, lang: str,
 
 # ─── The run ───
 
+# Attempts before giving up on a scratch directory. `tempfile.mkdtemp` retries up
+# to `TMP_MAX` (2^31-1 on Windows) and its `PermissionError` branch is byte-for-byte
+# the same shape as `mkstemp`'s — a directory that *looks* writable to
+# `os.access(W_OK)` but denies creation makes it spin. That is the exact condition
+# that hung `mcptoon doctor` for 60.7 minutes on 2026-12-10 (see
+# `config.unique_scratch`); `mcptoon exec` would have hit it next.
+_TMPDIR_ATTEMPTS = 16
+
+
+def _unique_tmpdir(prefix: str) -> str:
+    """`tempfile.mkdtemp`, but bounded instead of retrying two billion times."""
+    import secrets
+
+    base = tempfile.gettempdir()
+    for _ in range(_TMPDIR_ATTEMPTS):
+        candidate = os.path.join(base, prefix + secrets.token_hex(6))
+        try:
+            os.mkdir(candidate, 0o700)
+        except FileExistsError:
+            continue
+        return candidate
+    raise ExecError(f"could not create a scratch directory under {base}")
+
+
 def _build_argv(rt: Runtime, code: str | None, file_path: str | None,
                 tmpdir: str) -> tuple[list[str], str | None]:
     """Return ``(argv, temp_file_to_clean)`` for one invocation."""
@@ -263,7 +287,11 @@ def _build_argv(rt: Runtime, code: str | None, file_path: str | None,
         # PowerShell's -Command mangles multiline quoting in ways that differ by
         # version; a temp script file is the one form that round-trips a program
         # verbatim. Same reason the CLI itself avoids long inline pwsh strings.
-        fd, path = tempfile.mkstemp(suffix=rt.ext, dir=tmpdir)
+        # `unique_scratch` rather than mkstemp: on Windows mkstemp retries a
+        # denied open up to TMP_MAX (2^31-1) times (see config.unique_scratch).
+        from .config import unique_scratch
+
+        fd, path = unique_scratch(tmpdir, "", rt.ext)
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
             fh.write(code or "")
         return list(rt.exe) + ["-File", path], path
@@ -299,7 +327,7 @@ def run(lang: str, code: str | None = None, *, file_path: str | None = None,
         child_env.update(env)
 
     started = time.time()
-    tmpdir = tempfile.mkdtemp(prefix="mcptoon-exec-")
+    tmpdir = _unique_tmpdir("mcptoon-exec-")
     temp_script: str | None = None
     try:
         argv, temp_script = _build_argv(rt, code, file_path, tmpdir)

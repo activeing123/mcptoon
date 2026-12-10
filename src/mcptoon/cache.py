@@ -36,7 +36,7 @@ of each server lands in its own file.
 import hashlib
 import json
 import os
-import tempfile
+from .config import unique_scratch
 import time
 import threading
 from pathlib import Path
@@ -184,7 +184,7 @@ def _atomic_write(path: Path, data: dict) -> None:
     Windows and POSIX, so a reader sees either the old file or the new one.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=".tmp-", suffix=".json")
+    fd, tmp = unique_scratch(path.parent, ".tmp-", ".json")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             json.dump(data, fh, ensure_ascii=False)

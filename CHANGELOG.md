@@ -5,6 +5,83 @@ All notable changes to mcptoon will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.50] - 2026-12-10
+
+**Two rules, applied across the whole CLI: no decorative code may block a
+command, and a failure must reach the exit code.** Both were violated in more
+places than the previous pass found, so this release is one sweep rather than a
+sequence of one-line fixes.
+
+### Fixed — nothing that is merely cosmetic may block
+
+- **`tempfile.mkstemp` can hang for hours on Windows, and mcptoon called it in
+  eleven places.** `TMP_MAX` there is `2147483647`, and mkstemp's
+  `PermissionError` branch (`tempfile.py:259-264`) reads a *writable-looking*
+  directory as "that name is taken, try another" and `continue`s. When the open
+  is denied for a reason `os.access(W_OK)` cannot see — an ACL, antivirus holding
+  the path, a redirected filesystem — every retry fails identically and the loop
+  runs up to two billion times.
+
+  Measured on a machine whose `%TEMP%` was not writable by the interpreter:
+  `mcptoon list` never returned (40 s, killed), `mcptoon doctor` ran **60.7
+  minutes** with no output, and a fresh venv reproduced it 3/3. The stack was
+  `footer.py:396 -> tempfile.py:256 (_os.open)` — a decorative cache write
+  holding the entire CLI hostage.
+
+  All eleven sites now go through `config.unique_scratch`, which tries sixteen
+  names and then raises `OSError`, which every caller already treats as "skip the
+  cache write". Affected: `footer`, `config`, `cache`, `graphql`, `installer`
+  (×2), `mode`, `oauth`, `openapi`, `exec_sandbox`.
+
+- **`tempfile.mkdtemp` has the identical retry structure** and was still used by
+  `mcptoon exec`. Replacing mkstemp without it left the same hang reachable from
+  a different command; it now uses a bounded `_unique_tmpdir`.
+
+- **`tiktoken.get_encoding` downloads with `requests.get` and no timeout** — and
+  it sits on the path *every* command walks (`cli._emit_footer` →
+  `footer.block` → `footer.facts` → `_catalog_token_totals` → `bench._tokenizer`).
+  The BPE file is normally cached, so this had never been observed; but the cache
+  lives under `%TEMP%`, which gets cleared, and a restricted account cannot write
+  it at all — the exact condition that caused the hang above. The load now runs
+  behind a 2-second watchdog and falls back to the labelled `chars/4` estimate,
+  which is the documented degradation for a machine without tiktoken.
+
+### Fixed — a failure must reach the exit code
+
+- **`skills sync`'s error check was dead code.** The previous fix read
+  `report.get("actions")`, but `sync_skills` returns `{"source", "skills",
+  "views", "dryRun"}` and the errors live one level down in `views[view]` as
+  per-skill actions. The key never existed, so the error list was always empty and
+  `exit(1)` could never fire — the fix for "a failed sync exits 0" itself exited
+  0.
+
+- **`install --url` was the one install path without an `is_error` gate.**
+  `--npm`, `--pip` and the by-name path all exit 1 on a `VERIFY_FAILED` envelope
+  (fixed in 0.8.46); this branch rendered the envelope and returned 0.
+
+- **`off` printed `✗ … the gateway entry is STILL there` and exited 0.** Both
+  output modes now exit 1, so `--json` callers get the signal from `$?` and not
+  only from the `failed` array.
+
+- **`restore` printed `✗` per failed agent and then `Done: N config(s) put back`,
+  exiting 0.** The undo is the one command whose failure must never be silent —
+  it reported the user's servers as returned while a config still held the
+  gateway entry. Both modes exit 1 now.
+
+- **`uninstall` printed `✓ Removed …` and `✗ … STILL there` in the same breath**
+  and exited 0, so a script could reinstall over a live entry.
+
+- **`discover --health` and `mcptoon health` disagreed** about the same state:
+  `health` exits 1 on a dead server (fixed 2026-10-17), `discover --health` printed
+  `x … error` and returned 0. Both exit 1 now.
+
+### Verified
+
+Under an interpreter that cannot write `%TEMP%` — the condition that produced the
+hang — `list` returns in 1.4 s, `statusline` in 0.7 s, and `doctor` in 17.9 s
+(previously 40 s / never / 60.7 min). On a normal machine nothing changed:
+`list` 1 s, `statusline` 0.5 s, the footer still prints its token figures.
+
 ## [0.8.49] - 2026-12-10
 
 **A first install on a machine with no servers no longer raises a false alarm,

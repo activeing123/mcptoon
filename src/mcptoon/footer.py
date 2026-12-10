@@ -391,9 +391,13 @@ def _save_token_totals(key: str, totals) -> None:
         # Unique temp: the footer writes this at the end of nearly every command,
         # so two concurrent CLI processes shared a fixed ".tmp" and raced — one
         # os.replace won, the loser raised FileNotFoundError (swallowed) and the
-        # cache could end up torn. mkstemp keeps each writer's scratch private.
-        import tempfile
-        fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=".toktot-", suffix=".tmp")
+        # cache could end up torn. `unique_scratch` keeps each writer's scratch
+        # private *and* bounded — `tempfile.mkstemp` hangs here on Windows, where
+        # TMP_MAX is 2^31-1 and a denied open is retried as a name collision
+        # (measured 2026-12-10: `mcptoon list` never returned).
+        from .config import unique_scratch
+
+        fd, tmp = unique_scratch(path.parent, ".toktot-", ".tmp")
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as fh:
                 fh.write(json.dumps({"key": key, "totals": list(totals)}))

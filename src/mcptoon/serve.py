@@ -143,6 +143,12 @@ _COMPACT_TOOLS_DIRECTIVE = (
 _LIST_TTL_DEFAULT_MS = 300_000
 _LIST_SCOPE_DEFAULT = "public"
 
+# Deadline for the OS helpers this module shells out to (`schtasks`, `taskkill`).
+# They answer in milliseconds; without a bound, one that blocks — a hung Task
+# Scheduler service, an unresponsive process being killed — would freeze
+# `serve --status` / `--stop` / `--install-autostart` with no output at all.
+_OS_HELPER_TIMEOUT = 20.0
+
 
 def _list_cache_fields() -> dict:
     """CacheableResult hints (SEP-2549) for list/read results.
@@ -1739,7 +1745,7 @@ def _install_autostart(args: list[str], listen_addr: str | None) -> int:
         launcher.write_text(f"@echo off\r\n{quoted}\r\n", encoding="utf-8")
         tr = (f'schtasks /Create /TN {_AUTOSTART_TASK} /SC ONLOGON /RL LIMITED '
               f'/TR "{launcher}" /F')
-        res = subprocess.run(tr, shell=True, capture_output=True, text=True, encoding="utf-8")
+        res = subprocess.run(tr, shell=True, capture_output=True, text=True, encoding="utf-8", timeout=_OS_HELPER_TIMEOUT)
         if res.returncode != 0:
             print(f"  could not create the scheduled task: {res.stderr.strip() or res.stdout.strip()}")
             return 1
@@ -1773,7 +1779,7 @@ def _uninstall_autostart() -> int:
     """Remove whatever _install_autostart created. Idempotent."""
     if os.name == "nt":
         res = subprocess.run(["schtasks", "/Delete", "/TN", _AUTOSTART_TASK, "/F"],
-                             capture_output=True, text=True, encoding="utf-8")
+                             capture_output=True, text=True, encoding="utf-8", timeout=_OS_HELPER_TIMEOUT)
         if res.returncode != 0:
             # "There was nothing there" and "the removal failed" are different
             # facts that used to share one sentence and one exit code 0, so a
@@ -1830,7 +1836,7 @@ def _autostart_registered() -> bool:
             res = subprocess.run(
                 ["schtasks", "/Query", "/TN", _AUTOSTART_TASK],
                 capture_output=True, text=True, encoding="utf-8", errors="replace",
-                check=False,
+                check=False, timeout=_OS_HELPER_TIMEOUT,
             )
         except Exception:
             return False
@@ -1883,7 +1889,7 @@ def _background_stop() -> int:
     try:
         if os.name == "nt":
             subprocess.run(["taskkill", "/PID", str(pid), "/F"],
-                           capture_output=True, check=False)
+                           capture_output=True, check=False, timeout=_OS_HELPER_TIMEOUT)
         else:
             os.kill(pid, 15)  # SIGTERM
     except Exception as e:

@@ -24,6 +24,7 @@ import re
 
 from .errors import make_error
 from .client import MCPClient, MCPError
+from .config import unique_scratch
 
 # MCP Registry URLs — multiple sources for resilience.
 #
@@ -89,11 +90,10 @@ def _write_text_atomic(path, text: str) -> None:
     truncated .py that fails to import until the next install. Temp+replace keeps
     the on-disk handler always whole.
     """
-    import tempfile
 
     d = os.path.dirname(str(path)) or "."
     os.makedirs(d, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=d, prefix=".handler-", suffix=".py")
+    fd, tmp = unique_scratch(d, ".handler-", ".py")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.write(text)
@@ -123,12 +123,11 @@ def _save_installed(data):
     {} — total, silent loss of every installed-server record. Write to a unique
     temp file and os.replace instead (same discipline as cache._atomic_write).
     """
-    import tempfile
 
     target = _installed_path()
     d = os.path.dirname(target) or "."
     os.makedirs(d, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=d, prefix=".installed-", suffix=".json")
+    fd, tmp = unique_scratch(d, ".installed-", ".json")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=2)

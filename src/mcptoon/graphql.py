@@ -46,6 +46,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
 
+from .config import unique_scratch
 from .openapi import to_kebab, _parse_bool
 
 __all__ = [
@@ -265,11 +266,10 @@ def _cache_put(endpoint: str, headers: Optional[dict], schema: dict) -> None:
     try:
         path = _cache_path(endpoint, headers)
         path.parent.mkdir(parents=True, exist_ok=True)
-        import tempfile
         import time
 
         payload = {"endpoint": endpoint, "fetched_at": time.time(), "schema": schema}
-        fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=".tmp-", suffix=".json")
+        fd, tmp = unique_scratch(path.parent, ".tmp-", ".json")
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as fh:
                 json.dump(payload, fh, ensure_ascii=False)

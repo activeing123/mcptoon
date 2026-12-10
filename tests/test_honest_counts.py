@@ -233,20 +233,29 @@ class TestOffDoesNotClaimAFailedWrite:
         buf = io.StringIO()
         with patch.object(sync_mod, "remove_gateway_from_all", return_value=self._FAKE), \
              contextlib.redirect_stdout(buf):
-            cli._cmd_off([], fmt)
-        return buf.getvalue()
+            try:
+                cli._cmd_off([], fmt)
+            except SystemExit as exc:
+                # A write that failed must also reach the exit code, not only the
+                # text (2026-12-10): a script reading $? saw success while the
+                # gateway entry was still in the file.
+                return buf.getvalue(), exc.code
+        return buf.getvalue(), 0
 
     def test_text_names_the_agent_that_still_has_the_entry(self):
-        out = self._run("auto")
+        out, code = self._run("auto")
         assert "STILL there" in out
         assert "0 agent(s) no longer see mcptoon" in out
         assert "1 agent(s) no longer see mcptoon." not in out
+        assert code == 1, "a failed write must not exit 0"
 
     def test_json_counts_it_as_failed_not_removed(self):
-        data = json.loads(self._run("json"))
+        out, code = self._run("json")
+        data = json.loads(out)
         assert data["count"] == 0
         assert data["removed_from"] == []
         assert data["failed"][0]["agent"] == "cursor"
+        assert code == 1, "--json callers get the signal from the exit code too"
 
 
 class TestRestoreCountsAgreeBetweenFormats:
@@ -259,14 +268,19 @@ class TestRestoreCountsAgreeBetweenFormats:
 
     def test_json_matches_the_text_form(self):
         buf = io.StringIO()
+        code = 0
         with patch.object(sync_mod, "restore_all_from_backup", return_value=self._FAKE), \
              patch.object(sync_mod, "restore_plan",
                           return_value=[{"agent_name": "Cursor", "path": "x"}]), \
              contextlib.redirect_stdout(buf):
-            cli._cmd_restore(["--yes"], "json")
+            try:
+                cli._cmd_restore(["--yes"], "json")
+            except SystemExit as exc:
+                code = exc.code
         data = json.loads(buf.getvalue())
         assert data["count"] == 0, "a host that was not written must not count as restored"
         assert data["failed"][0]["agent"] == "cursor"
+        assert code == 1, "an undo that failed must not exit 0"
 
 
 # ─── an unreachable endpoint is not a discovered server ───

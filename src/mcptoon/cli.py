@@ -3349,6 +3349,14 @@ def _cmd_health_check(rest, fmt, head_n=0, max_chars=0, full=False):
             if r["error"]:
                 print(f"    -> {r['error']}")
 
+    # Same exit contract as `mcptoon health` (see `_cmd_health`): a dead server
+    # means exit 1. `discover --health` printed `x … error` per server and then
+    # returned 0, so the two commands that answer the same question disagreed
+    # about what the answer means (found 2026-12-10 by the exit-code audit).
+    dead = sum(1 for r in results if r["status"] in ("error", "timeout"))
+    if dead > 0:
+        sys.exit(1)
+
 
 def _cmd_init(rest, fmt="auto"):
     """Create sample config or auto-discover servers.
@@ -5256,6 +5264,11 @@ def _cmd_off(rest, fmt):
             "count": len(present),
             "failed": [{"agent": r.get("agent"), "error": r.get("error")} for r in failed],
         }, indent=2, ensure_ascii=False))
+        # A machine reader gets the same signal a human does: the `failed` array
+        # says *what* failed, the exit code says *that* something did. Both modes
+        # must agree on what "off succeeded" means (2026-12-10).
+        if failed and not dry_run:
+            sys.exit(1)
         return
 
     line = "─" * 54
@@ -5294,6 +5307,13 @@ def _cmd_off(rest, fmt):
                 pass
     print(line)
     print("")
+    # A config that still carries the gateway entry after `off` is a failed `off`:
+    # the agent keeps seeing mcptoon and the user was told it was removed. It
+    # printed `✗ … the gateway entry is STILL there` and then exited 0 (found
+    # 2026-12-10 by the exit-code audit). `--json` callers get the same signal
+    # from the exit code, not only from the `failed` array.
+    if failed and not dry_run:
+        sys.exit(1)
 
 
 def _safe_rmtree(path) -> bool:
@@ -5401,6 +5421,11 @@ def _cmd_restore(rest, fmt):
             "count": len(present),
             "failed": [{"agent": r.get("agent"), "error": r.get("error")} for r in failed],
         }, indent=2, ensure_ascii=False))
+        # The undo failed on at least one config; say so in the exit code too, so
+        # `mcptoon restore --json && …` does not proceed over a live gateway
+        # entry (2026-12-10, same gap as `off --json`).
+        if failed:
+            sys.exit(1)
         return
 
     print(line)
@@ -5461,6 +5486,13 @@ def _cmd_restore(rest, fmt):
     print("  To turn saving back on: mcptoon quickstart --yes")
     print(line)
     print("")
+    # The undo is the one command whose failure must never be silent: "restore"
+    # that reports success while a config still holds the gateway entry leaves the
+    # user believing their own servers are back when they are not. It printed `✗`
+    # per failed agent and then "Done: N put back" and exited 0 (found 2026-12-10
+    # by the exit-code audit).
+    if failed:
+        sys.exit(1)
 
 
 def _uninstall_history_summary(cache_dirs=None) -> dict | None:
@@ -5697,6 +5729,14 @@ def _cmd_uninstall(rest, fmt):
     print("    pip uninstall mcptoon")
     print(line)
     print("")
+    # `uninstall` printed "✓ Removed …" and "✗ … the gateway entry is STILL there"
+    # in the same breath, then exited 0. A tool the user cannot get rid of is
+    # indistinguishable from one that was never installed, and a script that
+    # uninstalls before reinstalling would proceed over a live entry (found
+    # 2026-12-10 by the exit-code audit). `refused`/`undeleted` are deliberate
+    # safety refusals, not failures, so only a config that kept the entry counts.
+    if failed_agents:
+        sys.exit(1)
 
 
 def _installed_but_silent(act: dict) -> bool:
@@ -6894,6 +6934,15 @@ def _cmd_install(rest, fmt, full=False, head_n=0, max_chars=0):
         result = install_http(http_url, server_name, headers=http_headers)
         _render_result(result, fmt, head_n, max_chars, full, True,
                        server="install", tool="http")
+        # Same gate as the `--npm` / `--pip` / by-name paths below: `install_http`
+        # returns `make_error("VERIFY_FAILED")` when the endpoint does not answer
+        # an MCP initialize, and this branch was the last one rendering that
+        # envelope and then exiting 0 (found 2026-12-10 by the exit-code audit —
+        # the other three were fixed 2026-12-09 and this one was missed).
+        from .errors import is_error
+        if is_error(result):
+            sys.exit(1)
+        _post_install_mode_hint(fmt)
         return
 
     if npm_pkg:

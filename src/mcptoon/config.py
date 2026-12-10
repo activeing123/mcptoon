@@ -41,7 +41,6 @@ import json
 import locale
 import os
 import sys
-import tempfile
 from pathlib import Path
 
 
@@ -808,6 +807,40 @@ def load_config() -> dict:
     return strip_self_entries(servers)
 
 
+def unique_scratch(parent, prefix: str, suffix: str) -> tuple[int, str]:
+    """Create a uniquely-named scratch file in *parent*, with a **bounded** retry.
+
+    This exists because `tempfile.mkstemp(dir=...)` hangs on Windows and there is
+    nothing in its API to stop it. `TMP_MAX` there is `2147483647`, and mkstemp's
+    `PermissionError` branch (`tempfile.py:259-264`) reads a *writable-looking*
+    directory as "a directory with that name exists, try another name" and
+    `continue`s. When the open is denied for a reason `os.access(W_OK)` cannot see
+    — an ACL, antivirus holding the path, a redirected filesystem — every retry
+    fails identically and the loop runs up to two billion times.
+
+    Measured 2026-12-10 on a machine whose `%TEMP%` was not writable by the
+    interpreter: `mcptoon list` never returned (40 s, killed), `mcptoon doctor`
+    ran **60.7 minutes** with no output, and a fresh venv reproduced it 3/3. The
+    stack was `footer.py -> tempfile.py:256 (_os.open)` — a decorative cache
+    write holding the whole CLI hostage.
+
+    Sixteen attempts covers the real collision case (concurrent writers) and
+    returns in microseconds when the directory is genuinely unwritable. Raises
+    `OSError`, which every caller already handles as "skip the cache write".
+    """
+    import secrets
+
+    for _ in range(16):
+        candidate = os.path.join(str(parent), f"{prefix}{secrets.token_hex(6)}{suffix}")
+        try:
+            # O_EXCL: fail if it already exists, so two writers never share a file.
+            fd = os.open(candidate, os.O_RDWR | os.O_CREAT | os.O_EXCL, 0o600)
+        except FileExistsError:
+            continue
+        return fd, candidate
+    raise OSError(f"could not create a scratch file in {parent}")
+
+
 def _atomic_write_text(path: Path, text: str) -> None:
     """Write `text` to `path` atomically via a unique temp file + os.replace.
 
@@ -820,7 +853,7 @@ def _atomic_write_text(path: Path, text: str) -> None:
     file in one step on both Windows and POSIX.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=".tmp-cfg-", suffix=path.suffix)
+    fd, tmp = unique_scratch(path.parent, ".tmp-cfg-", path.suffix)
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
             fh.write(text)

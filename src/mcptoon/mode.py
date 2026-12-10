@@ -54,7 +54,6 @@ from __future__ import annotations
 import json
 import os
 import sys
-import tempfile
 from pathlib import Path
 
 __all__ = ["detect", "statusline", "explain", "run", "run_statusline",
@@ -1023,10 +1022,17 @@ def _cut_our_inserted(raw: str) -> str | None:
 
 
 def _atomic_write_text(path: Path, text: str) -> None:
-    """Write `text` atomically (temp file + os.replace)."""
+    """Write `text` atomically (temp file + os.replace).
+
+    Uses the shared bounded scratch helper, not `tempfile.mkstemp`: on Windows
+    mkstemp retries a denied open up to `TMP_MAX` (2^31-1) times, so an
+    unwritable-but-writable-looking directory hangs the status bar forever
+    (measured 2026-12-10, see `config.unique_scratch`).
+    """
+    from .config import unique_scratch
+
     path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=".tmp-statusline-",
-                              suffix=".json")
+    fd, tmp = unique_scratch(path.parent, ".tmp-statusline-", ".json")
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
             fh.write(text)
