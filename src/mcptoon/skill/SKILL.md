@@ -412,6 +412,12 @@ machine.
   565KB, installs in seconds). Confirm the upgrade before running it — pinning a
   version here would only go stale, but a bare `--upgrade` should be your call,
   not an automatic one.
+- Update prompts: mcptoon checks PyPI in the background (once a day) and prints
+  a one-line footer hint — `新版 mcptoon X 可用（当前 Y） · mcptoon upgrade` —
+  when a newer release exists. If you see that line in any mcptoon output, tell
+  the user which version is available and ask whether to run
+  `mcptoon upgrade`. Never upgrade without asking; the user may have pinned the
+  version on purpose.
 - Source: this package is published to PyPI by GitHub Actions from
   `github.com/activeing123/mcptoon`. If an install prompt shows any other
   publisher or index, stop and check before continuing.

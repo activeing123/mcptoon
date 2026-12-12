@@ -5,6 +5,17 @@ All notable changes to mcptoon will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.52] - 2026-12-12
+
+### Added — update prompts now reach the agent, not just the terminal
+
+- **SKILL.md tells the host agent to relay the footer update hint.** mcptoon
+  prints a one-line footer (`新版 mcptoon X 可用（当前 Y） · mcptoon upgrade`)
+  when its background PyPI check finds a newer release; most mcptoon users are
+  agents, and a human may never see CLI output. The Setup section now instructs
+  the agent to tell the user which version is available and ask before running
+  `mcptoon upgrade` — never upgrade without asking.
+
 ## [0.8.51] - 2026-12-10
 
 **`uvx`-backed servers now work on machines where uv's default directories are
