@@ -5,6 +5,19 @@ All notable changes to mcptoon will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.53] - 2026-12-15
+
+### Added — skim-style Python skeleton, built into mcptoon
+
+- **New `mcptoon skeleton <file.py>` command.** Shows a Python file's structure
+  — imports, module/class/function docstrings, design-rationale comments,
+  constants, and every class/function signature — with function bodies dropped.
+  It answers "what is in this file and why" for a fraction of the tokens, then
+  the model reads the full file only for implementation detail. Built on
+  Python's standard-library `ast`, so it keeps mcptoon's zero-dependency rule;
+  Python files only. `--full` prints the original source (reversible).
+- READMEs (EN + zh-CN) document the command in the all-commands block.
+
 ## [0.8.52] - 2026-12-12
 
 ### Added — update prompts now reach the agent, not just the terminal

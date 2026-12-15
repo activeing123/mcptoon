@@ -162,7 +162,7 @@ _COMPLETION_COMMANDS = (
     "discover", "docs", "doctor", "exec", "footer-facts", "health", "help", "import",
     "init", "inspect", "install", "kb", "list", "manifest", "mode", "off", "openapi", "graphql", "auth", "resources", "prompts", "complete", "bake", "plugin",
     "policy", "quickstart", "remove", "report", "savings", "restore", "retrieve", "search",
-    "select", "serve", "session", "skills", "stats", "status", "statusline", "sync", "toggle", "credit",
+    "select", "serve", "session", "skills", "skeleton", "stats", "status", "statusline", "sync", "toggle", "credit",
     "uninstall", "update", "usage", "upgrade",
     # aliases the dispatch chain also accepts
     "servers", "tools", "qs", "brief",
@@ -278,6 +278,7 @@ COMMAND_FLAGS = {
     "list": frozenset(),
     "inspect": frozenset(),
     "search": frozenset(),
+    "skeleton": frozenset(),
     "retrieve": frozenset({"--list"}),
     "manifest": frozenset({"--sort", "--top", "--verbose"}),
     "call": frozenset({"--auto", "--destructive", "--envelope",
@@ -883,6 +884,8 @@ def _run(state: dict) -> None:
     # ─── Dispatch ───
     if command in ("list", "servers"):
         _cmd_list(rest, fmt, head_n, max_chars, full)
+    elif command == "skeleton":
+        _cmd_skeleton(rest, fmt, head_n, max_chars, full)
     elif command in ("manifest", "tools"):
         _cmd_manifest(rest, fmt, head_n, max_chars, full, export_format)
     elif command == "inspect":
@@ -1421,6 +1424,48 @@ def _fix_suggestion(code: str, server: str = "", tool: str = "") -> str:
 # ═══════════════════════════════════════════════════
 # Commands
 # ═══════════════════════════════════════════════════
+
+def _cmd_skeleton(rest, fmt="auto", head_n=0, max_chars=0, full=False):
+    """Usage: mcptoon skeleton <file.py> [--full]
+
+    Show a Python file's skeleton (skim-style): imports, constants, class/function
+    signatures and design notes, with function bodies dropped. Answers "what is
+    in this file and why" for a fraction of the tokens. Implementation detail
+    still needs the full source.
+
+    Zero-dependency: uses Python's stdlib ast. Python files only.
+    """
+    if not rest or rest[0] in ("-h", "--help"):
+        print("Usage: mcptoon skeleton <file.py>")
+        print("  Show a Python file's structure (signatures + design notes, bodies dropped).")
+        print("  --full   print the original source instead (escape hatch).")
+        return
+    path = rest[0]
+    try:
+        with open(path, encoding="utf-8") as fh:
+            source = fh.read()
+    except OSError as exc:
+        print(f"Error: cannot read {path}: {exc}", file=sys.stderr)
+        sys.exit(1)
+    if full:
+        print(source, end="")
+        return
+    from . import code_skeleton as sk
+    try:
+        view = sk.skeleton(source)
+    except SyntaxError as exc:
+        print(f"Error: {path} is not valid Python: {exc}", file=sys.stderr)
+        sys.exit(1)
+    st = sk.stats(source, view)
+    print(view, end="")
+    print(
+        f"\n[skeleton] {st['source_lines']} -> {st['skeleton_lines']} lines, "
+        f"{st['source_chars']} -> {st['skeleton_chars']} chars "
+        f"(~{100 * (1 - st['skeleton_chars'] / st['source_chars']):.0f}% smaller) — "
+        f"signatures/notes kept, bodies dropped; read the file for implementation.",
+        file=sys.stderr,
+    )
+
 
 def _cmd_list(rest, fmt="auto", head_n=0, max_chars=0, full=False):
     """List configured servers.
@@ -7690,6 +7735,7 @@ Usage:
     mcptoon inspect <server> <tool>       Show tool schema
     mcptoon search <query>                Search tools across all servers
     mcptoon select "<task>"               Top tools for a task (past ~40 tools models pick wrong)
+    mcptoon skeleton <file.py>            Show a Python file's structure (skim-style, stdlib only)
     mcptoon call <server> <tool> [ARGS]   Call a tool
     mcptoon call --auto <tool> [ARGS]     Call a tool (auto-find server)
     mcptoon call <server> <tool> --stdin  Read args from stdin (large payloads)
@@ -8037,7 +8083,7 @@ def _populate_command_handlers() -> None:
         "call": _cmd_call, "exec": _cmd_exec, "quickstart": _cmd_quickstart, "qs": _cmd_quickstart,
         "init": _cmd_init, "add": _cmd_add, "remove": _cmd_remove,
         "usage": _cmd_usage, "status": _cmd_status, "brief": _cmd_status,
-        "stats": _cmd_stats, "retrieve": _cmd_retrieve, "activity": _cmd_activity,
+        "stats": _cmd_stats, "skeleton": _cmd_skeleton, "retrieve": _cmd_retrieve, "activity": _cmd_activity,
         "footer-facts": _cmd_footer_facts, "toggle": _cmd_toggle,
         "mode": _cmd_mode, "statusline": _cmd_statusline, "credit": _cmd_credit,
         "policy": _cmd_policy, "import": _cmd_import, "doctor": _cmd_doctor,

@@ -24,7 +24,7 @@
   <a href="https://pypi.org/project/mcptoon/"><img src="https://img.shields.io/pypi/v/mcptoon?style=flat-square&color=238636&logo=pypi&logoColor=white" alt="PyPI version"></a>
   <a href="https://github.com/activeing123/mcptoon/stargazers"><img src="https://img.shields.io/github/stars/activeing123/mcptoon?style=flat-square&logo=github&color=58a6ff" alt="GitHub Stars"></a>
   <a href="https://github.com/activeing123/mcptoon/actions"><img src="https://img.shields.io/github/actions/workflow/status/activeing123/mcptoon/ci.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white" alt="CI Build"></a>
-  <a href="#contributing"><img src="https://img.shields.io/badge/tests-3357%20passed-success?style=flat-square&logo=pytest&logoColor=white" alt="Tests"></a>
+  <a href="#contributing"><img src="https://img.shields.io/badge/tests-3366%20passed-success?style=flat-square&logo=pytest&logoColor=white" alt="Tests"></a>
   <a href="https://github.com/activeing123/mcptoon"><img src="https://img.shields.io/badge/dependencies-0%20(stdlib%20only)-blue?style=flat-square" alt="Zero Dependencies"></a>
   <a href="https://github.com/activeing123/mcptoon/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-informational?style=flat-square" alt="License"></a>
 </p>
@@ -801,6 +801,7 @@ mcptoon inspect <server> <tool> # inspect one tool's schema
 mcptoon search <query>          # search tools across servers
 mcptoon select "<task>"         # top 3 tools for a task (past ~40 tools, models pick wrong)
 mcptoon select "<task>" --top 5 # ...or how many you want
+mcptoon skeleton <file.py>      # skim-style Python skeleton — signatures + notes, bodies dropped (stdlib ast)
 mcptoon call <server> <tool> '{"args":"here"}'   # call a tool
 mcptoon call <server> <tool> ... --transport sse|streamable  # HTTP transport preference (default auto)
 mcptoon exec python "print(len(open('big.log').readlines()))"  # run code; only stdout enters context
@@ -945,7 +946,7 @@ git clone https://github.com/activeing123/mcptoon.git
 cd mcptoon
 pip install -e . --no-build-isolation
 pip install pytest pytest-cov
-python -m pytest tests/ -v   # 3357 passed, 2 skipped
+python -m pytest tests/ -v   # 3366 passed, 2 skipped
 ```
 
 Three hard rules: zero dependencies (CI-enforced), new behavior ships with tests, Windows
@@ -953,7 +954,7 @@ is a first-class target. New here? Start with
 [CONTRIBUTING.md](https://github.com/activeing123/mcptoon/blob/main/CONTRIBUTING.md) and
 [DEVELOPERS.md](https://github.com/activeing123/mcptoon/blob/main/DEVELOPERS.md).
 
-The codebase: **43,120 lines of Python across 57 modules**, zero third-party dependencies.
+The codebase: **43,337 lines of Python across 58 modules**, zero third-party dependencies.
 
 ---
 

@@ -24,7 +24,7 @@
   <a href="https://pypi.org/project/mcptoon/"><img src="https://img.shields.io/pypi/v/mcptoon?style=flat-square&color=238636&logo=pypi&logoColor=white" alt="PyPI 版本"></a>
   <a href="https://github.com/activeing123/mcptoon/stargazers"><img src="https://img.shields.io/github/stars/activeing123/mcptoon?style=flat-square&logo=github&color=58a6ff" alt="GitHub Stars"></a>
   <a href="https://github.com/activeing123/mcptoon/actions"><img src="https://img.shields.io/github/actions/workflow/status/activeing123/mcptoon/ci.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white" alt="CI 构建"></a>
-  <a href="#贡献指南"><img src="https://img.shields.io/badge/tests-3357%20passed-success?style=flat-square&logo=pytest&logoColor=white" alt="测试"></a>
+  <a href="#贡献指南"><img src="https://img.shields.io/badge/tests-3366%20passed-success?style=flat-square&logo=pytest&logoColor=white" alt="测试"></a>
   <a href="https://github.com/activeing123/mcptoon"><img src="https://img.shields.io/badge/dependencies-0%20(stdlib%20only)-blue?style=flat-square" alt="零第三方依赖"></a>
   <a href="https://github.com/activeing123/mcptoon/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-informational?style=flat-square" alt="许可证"></a>
 </p>
@@ -690,6 +690,7 @@ mcptoon manifest --top 3 --verbose              # 每个服务器只列 N 个；
 mcptoon inspect <server> <tool> # 查看某个工具的真实参数
 mcptoon search <query>          # 跨服务器搜工具
 mcptoon select "<任务>"          # 为某个任务挑最该用的 3 个工具（工具超 ~40 个模型就开始选错）
+mcptoon skeleton <file.py>      # skim 式 Python 骨架：留函数签名和设计说明、挖掉函数体（纯标准库）
 mcptoon call <server> <tool> '{"args":"here"}'   # 调工具
 mcptoon exec python "print(len(open('big.log').readlines()))"  # 跑代码，只有 stdout 进上下文
 mcptoon exec python --file analyze.py            # 同上，从脚本文件跑
@@ -820,12 +821,12 @@ git clone https://github.com/activeing123/mcptoon.git
 cd mcptoon
 pip install -e . --no-build-isolation
 pip install pytest pytest-cov
-python -m pytest tests/ -v   # 3357 passed, 2 skipped
+python -m pytest tests/ -v   # 3366 passed, 2 skipped
 ```
 
 三条硬规则：零依赖（CI 强制）、新功能必须带测试、Windows 是一等目标。新手可以先看 [CONTRIBUTING.md](https://github.com/activeing123/mcptoon/blob/main/CONTRIBUTING.md) 和 [DEVELOPERS.md](https://github.com/activeing123/mcptoon/blob/main/DEVELOPERS.md)。
 
-代码规模：**57 个模块、43,120 行 Python**，零第三方依赖。
+代码规模：**58 个模块、43,337 行 Python**，零第三方依赖。
 
 ---
 
