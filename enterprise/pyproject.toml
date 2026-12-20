@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mcptoon-enterprise"
+version = "0.1.0"
+description = "Team edition add-on for mcptoon: signed team config, policy, audit, report, offline license."
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "Proprietary"}
+dependencies = ["mcptoon>=0.8.53"]
+
+[project.scripts]
+mcptoon-enterprise = "mcptoon_enterprise.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

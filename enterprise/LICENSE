@@ -1,0 +1,21 @@
+# mcptoon-enterprise License
+
+Copyright (c) 2026 mcptoon contributors. All rights reserved.
+
+This software and its source code are proprietary. No permission is granted to
+use, copy, modify, merge, publish, distribute, sublicense, or sell copies of
+the software, except as follows:
+
+1. **Free use (0.1.x).** The 0.1.x releases are free for everyone: you may
+   install and use the software free of charge for your own use. The copyright
+   holder may introduce paid licenses for later releases; using a later paid
+   release requires a license key issued by the copyright holder.
+2. **Paid use.** If a later release requires a license key, you need a key
+   issued by the copyright holder for that release. Contact the copyright
+   holder for terms.
+3. **No redistribution.** You may not redistribute, sublicense, or sell copies
+   of the software without written permission from the copyright holder.
+4. **No warranty.** The software is provided "AS IS"; see `DISCLAIMER.md`.
+
+The core `mcptoon` package remains licensed under the Apache License 2.0 and is
+not covered by this license.

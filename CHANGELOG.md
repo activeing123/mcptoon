@@ -5,7 +5,7 @@ All notable changes to mcptoon will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.8.54] - 2026-12-20
 
 ### Fixed — stdio startup no longer waits for upstream manifests (issue #65)
 
@@ -23,6 +23,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (timestamp, pid, level); `MCPTOON_LOG_LEVEL=debug` also logs startup stage
   timings and each JSON-RPC method with its duration — for hosts that hide the
   server's stderr.
+
+### Added — optional team policy/audit hooks
+
+- **Core bridge for `mcptoon-enterprise`** (`src/mcptoon/enterprise_hooks.py`):
+  when the separate `mcptoon-enterprise` package and a team config are installed,
+  `router.call_tool` (CLI) and `serve`'s `_handle_call_tool` evaluate the team
+  policy before the upstream call and append the outcome to the audit log.
+  Without the package or a team config, behaviour is unchanged; a malformed
+  policy fails closed.
+- **New separate package `mcptoon-enterprise` 0.1.0** (`enterprise/`, free in
+  0.1.x): signed team config source (`init` / `pull` / `check` / `status` /
+  `keygen` / `sign`), local policy rules (`policy show` / `policy test`),
+  hash-chained audit log (`audit verify` / `audit export`), team usage report,
+  offline Ed25519 license (`license show` / `verify` / `activate` / `sign`), and
+  an Agent Plugins 1.0.0 package builder (`plugin build`).
 
 ## [0.8.53] - 2026-12-15
 

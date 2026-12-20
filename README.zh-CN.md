@@ -826,7 +826,7 @@ python -m pytest tests/ -v   # 3379 passed, 2 skipped
 
 三条硬规则：零依赖（CI 强制）、新功能必须带测试、Windows 是一等目标。新手可以先看 [CONTRIBUTING.md](https://github.com/activeing123/mcptoon/blob/main/CONTRIBUTING.md) 和 [DEVELOPERS.md](https://github.com/activeing123/mcptoon/blob/main/DEVELOPERS.md)。
 
-代码规模：**58 个模块、43,462 行 Python**，零第三方依赖。
+代码规模：**59 个模块、43,615 行 Python**，零第三方依赖。
 
 ---
 
@@ -837,9 +837,8 @@ mcptoon 是个人业余项目，个人使用一直免费。要是它砍掉了你
 - **[在 GitHub 上赞助](https://github.com/sponsors/activeing123)** —— 一次性或按月都行。
 - **[给个 star](https://github.com/activeing123/mcptoon)** —— 别的开发者就是靠这个找到小工具的。
 
-**团队功能还没做。** 一份服务器清单同步到全队每台机器；谁在什么时候加载了什么工具的记录。没有报价、没有候补名单页——发邮件到
-[activeing123@gmail.com](mailto:activeing123@gmail.com?subject=mcptoon%20team%20features)
-，真有人要就往前排。
+**团队 / 企业版（0.1.x 免费）。** 可选的附加包
+[`mcptoon-enterprise`](enterprise/README.md) 提供：带签名的团队配置源、本地策略拦截（拒绝 / 需批准 / 脱敏规则）、哈希链审计日志、团队用量报表，以及 Agent Plugins 1.0.0 插件包生成器。0.1.x 版本所有人免费使用，不需要许可码；以后推出收费版本时，`report` 和 `plugin build` 可以改为需要签名许可，策略、审计和团队配置源保持免费。核心 `mcptoon` 仍为 Apache-2.0；附加包为专有软件，见 [enterprise/LICENSE](enterprise/LICENSE) 与 [enterprise/DISCLAIMER.md](enterprise/DISCLAIMER.md)。
 
 ---
 

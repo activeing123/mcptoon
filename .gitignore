@@ -48,6 +48,8 @@ preview.html
 # v0.8.6 少打一个文件进 wheel，`mcptoon --version` 直接 ImportError（PyPI 上已坏）。
 # 包目录的前导下划线是包名的一部分，不是临时脚本 —— 名字带下划线的包要显式放行。
 !src/mcptoon/_toon/
+# Same trap for the separate enterprise package: its __init__.py must ship.
+!enterprise/src/mcptoon_enterprise/__init__.py
 
 # Scratch workspace: task briefs, probe scripts and throwaway venvs. Nothing
 # here ships, and it only ever showed up as untracked noise in `git status`.

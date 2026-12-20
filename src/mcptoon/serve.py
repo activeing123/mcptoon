@@ -1052,6 +1052,25 @@ class MCPServerBridge:
                 f"Blocked: {danger}. Use CLI with --destructive to override."
             )
 
+        # Optional team policy/audit hooks (mcptoon-enterprise). A no-op when
+        # the enterprise package or a team config is not installed.
+        from . import enterprise_hooks
+
+        pending = None
+        try:
+            pending = enterprise_hooks.pre_call(server, tool, arguments, source="serve")
+        except Exception as exc:
+            return _make_tool_error(f"Team policy could not be evaluated: {exc}")
+        if pending is not None:
+            if not pending["allowed"]:
+                if pending["decision"] == "approval":
+                    return _make_tool_error(
+                        f"Blocked by team policy rule '{pending['rule']}': {pending['reason']} "
+                        "(set MCPTOON_ENTERPRISE_APPROVE=1 to approve)")
+                return _make_tool_error(
+                    f"Blocked by team policy rule '{pending['rule']}': {pending['reason']}")
+            arguments = pending["arguments"]
+
         # Route to underlying server (with timeout)
         _t0 = time.monotonic()
         try:
@@ -1091,25 +1110,35 @@ class MCPServerBridge:
             else:
                 result = _make_tool_result(self._compress_result(payload, server, tool))
 
-            return self._stamp_footer(result)
+            result = self._stamp_footer(result)
+            if pending is not None:
+                enterprise_hooks.finish_call(
+                    pending, ok=not bool(result.get("isError", False)))
+            return result
 
         except MCPError as e:
             usage.track_call(server, tool, ok=False,
                              err=f"{e.code}: {str(e.message)[:160]}",
                              ms=int((time.monotonic() - _t0) * 1000))
             self._log_event(server, tool, arguments, ok=False)
+            if pending is not None:
+                enterprise_hooks.finish_call(pending, ok=False, error=f"[{e.code}] {e.message}")
             return _make_tool_error(f"[{e.code}] {e.message}")
         except concurrent.futures.TimeoutError:
             usage.track_call(server, tool, ok=False,
                              err=f"timeout after {_get_call_timeout()}s",
                              ms=int((time.monotonic() - _t0) * 1000))
             self._log_event(server, tool, arguments, ok=False)
+            if pending is not None:
+                enterprise_hooks.finish_call(pending, ok=False, error="timeout")
             return _make_tool_error(f"Call timed out after {_get_call_timeout()}s")
         except Exception as e:
             usage.track_call(server, tool, ok=False,
                              err=f"{type(e).__name__}: {str(e)[:160]}",
                              ms=int((time.monotonic() - _t0) * 1000))
             self._log_event(server, tool, arguments, ok=False)
+            if pending is not None:
+                enterprise_hooks.finish_call(pending, ok=False, error=f"{type(e).__name__}: {str(e)[:160]}")
             return _make_tool_error(f"Call failed: {str(e)[:200]}")
 
     def _wrap_call_envelope(self, target: str, result: dict) -> dict:

@@ -954,7 +954,7 @@ is a first-class target. New here? Start with
 [CONTRIBUTING.md](https://github.com/activeing123/mcptoon/blob/main/CONTRIBUTING.md) and
 [DEVELOPERS.md](https://github.com/activeing123/mcptoon/blob/main/DEVELOPERS.md).
 
-The codebase: **43,462 lines of Python across 58 modules**, zero third-party dependencies.
+The codebase: **43,615 lines of Python across 59 modules**, zero third-party dependencies.
 
 ---
 
@@ -971,10 +971,15 @@ context bill:
 - **[Sponsor it on GitHub](https://github.com/sponsors/activeing123)** — one-off or monthly.
 - **[Star the repo](https://github.com/activeing123/mcptoon)** — that's how other builders find small tools.
 
-**Team features are not built yet.** One shared server list synced to every teammate's
-machine; a log of what got hydrated when. No pricing and no waitlist page — mail
-[activeing123@gmail.com](mailto:activeing123@gmail.com?subject=mcptoon%20team%20features)
-and it moves up the list.
+**Team / enterprise edition (free in 0.1.x).** An optional add-on package,
+[`mcptoon-enterprise`](enterprise/README.md), adds a signed team config source,
+local policy enforcement (deny / approve / redact rules), a hash-chained audit
+log, a team usage report, and an Agent Plugins 1.0.0 package builder. It is
+free for everyone in 0.1.x — no license key needed. Later paid releases can
+require a signed license for `report` and `plugin build`; policy, audit and the
+team config source stay free. The core `mcptoon` package stays Apache-2.0; the
+add-on is proprietary — see [enterprise/LICENSE](enterprise/LICENSE) and
+[enterprise/DISCLAIMER.md](enterprise/DISCLAIMER.md).
 
 ---
 

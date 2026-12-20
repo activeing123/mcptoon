@@ -522,6 +522,59 @@ def call_tool(
     input_responses: dict | None = None,
     request_state: str | None = None,
 ) -> Any:
+    """Route a tool call, applying the optional team policy/audit hooks first.
+
+    The enterprise package is optional: when it is not installed, or no team
+    config is installed, the hooks are a no-op and this behaves exactly like
+    the inner router.
+    """
+    from . import enterprise_hooks
+
+    resolved = resolve_server_name(server)
+    call_args = args or {}
+    pending = None
+    try:
+        pending = enterprise_hooks.pre_call(resolved, tool, call_args, source="cli")
+    except Exception as exc:
+        return make_error(
+            "POLICY_ERROR",
+            f"Team policy could not be evaluated: {exc}",
+            "router", retry=False, server=resolved, tool=tool,
+        )
+    if pending is not None:
+        if not pending["allowed"]:
+            code = "APPROVAL_REQUIRED" if pending["decision"] == "approval" else "POLICY_DENIED"
+            return make_error(
+                code,
+                f"Blocked by team policy rule '{pending['rule']}': {pending['reason']}",
+                "router", retry=False, server=resolved, tool=tool,
+            )
+        call_args = pending["arguments"]
+
+    result = _call_tool_inner(
+        resolved, tool, call_args, is_destructive=is_destructive,
+        skip_poisoning_check=skip_poisoning_check, return_envelope=return_envelope,
+        input_responses=input_responses, request_state=request_state,
+    )
+    if pending is not None:
+        ok = not is_error(result)
+        error = None
+        if not ok:
+            error = str(result.get("error", result) if isinstance(result, dict) else result)[:200]
+        enterprise_hooks.finish_call(pending, ok=ok, error=error)
+    return result
+
+
+def _call_tool_inner(
+    server: str,
+    tool: str,
+    args: dict | None = None,
+    is_destructive: bool = False,
+    skip_poisoning_check: bool = False,
+    return_envelope: bool = False,
+    input_responses: dict | None = None,
+    request_state: str | None = None,
+) -> Any:
     """Route a tool call to the appropriate handler or MCP server.
 
     Routing chain:
