@@ -15,7 +15,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from . import __version__, audit, hooks, plugin_build, team_config, team_report
+from . import __version__, audit, ed25519, hooks, plugin_build, team_config, team_report
 from . import license as license_mod
 from .license import LicenseError
 from .policy import PolicyError
@@ -274,7 +274,7 @@ def _cmd_report(args: argparse.Namespace) -> int:
 
 def _cmd_license_show(args: argparse.Namespace) -> int:
     root = _root(args)
-    status = license_mod.license_status(root)
+    status = license_mod.license_status(root, public_key=getattr(args, "public_key", None))
     payload = status.get("payload") or {}
     _emit(
         {
@@ -283,6 +283,7 @@ def _cmd_license_show(args: argparse.Namespace) -> int:
             "grace": status["grace"],
             "reason": status["reason"],
             "days_left": status["days_left"],
+            "free_edition": status.get("free_edition", False),
             "licensee": payload.get("licensee", ""),
             "plan": payload.get("plan", ""),
             "expires_at": payload.get("expires_at", ""),
@@ -299,7 +300,7 @@ def _cmd_license_verify(args: argparse.Namespace) -> int:
     except (OSError, json.JSONDecodeError) as exc:
         print(f"error: license file is unreadable: {exc}", file=sys.stderr)
         return 1
-    result = license_mod.verify_license(doc)
+    result = license_mod.verify_license(doc, public_key=args.public_key)
     _emit(
         {
             "valid": result["valid"],
@@ -309,15 +310,27 @@ def _cmd_license_verify(args: argparse.Namespace) -> int:
         },
         args.json,
     )
+    if not result["valid"] and not args.public_key:
+        print(
+            f"hint: pass --public-key <hex> (or set {license_mod.PUBLIC_KEY_ENV}) when the license "
+            "was signed with a key that is not the embedded vendor key",
+            file=sys.stderr,
+        )
     return 0 if result["valid"] else 1
 
 
 def _cmd_license_activate(args: argparse.Namespace) -> int:
     root = _root(args)
     try:
-        result = license_mod.activate_license(args.file, root)
+        result = license_mod.activate_license(args.file, root, public_key=args.public_key)
     except LicenseError as exc:
         print(f"error: {exc}", file=sys.stderr)
+        if not args.public_key:
+            print(
+                f"hint: pass --public-key <hex> (or set {license_mod.PUBLIC_KEY_ENV}) when the license "
+                "was signed with a key that is not the embedded vendor key",
+                file=sys.stderr,
+            )
         return 1
     _emit(result, args.json)
     return 0
@@ -358,7 +371,18 @@ def _cmd_license_sign(args: argparse.Namespace) -> int:
         out = Path(args.out)
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(json.dumps(doc, indent=2, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
-        _emit({"signed": True, "out": str(out), "licensee": args.licensee, "expires_at": expires}, args.json)
+        public_hex = ed25519.public_key(bytes.fromhex(seed)).hex()
+        _emit(
+            {
+                "signed": True,
+                "out": str(out),
+                "licensee": args.licensee,
+                "expires_at": expires,
+                "public_key": public_hex,
+                "verify_with": f"mcptoon-enterprise license verify --file {out} --public-key {public_hex}",
+            },
+            args.json,
+        )
     else:
         print(json.dumps(doc, indent=2, sort_keys=True, ensure_ascii=False))
     return 0
@@ -449,12 +473,21 @@ def build_parser() -> argparse.ArgumentParser:
     p_license = sub.add_parser("license", help="offline license: show, verify, activate, sign")
     license_sub = p_license.add_subparsers(dest="license_command", required=True)
     p_license_show = license_sub.add_parser("show", help="show the installed license status")
+    p_license_show.add_argument(
+        "--public-key", default=None, help="vendor public key (hex) to verify against; default: embedded/ENV"
+    )
     p_license_show.set_defaults(func=_cmd_license_show)
     p_license_verify = license_sub.add_parser("verify", help="verify a license file")
     p_license_verify.add_argument("--file", required=True)
+    p_license_verify.add_argument(
+        "--public-key", default=None, help="vendor public key (hex) to verify against; default: embedded/ENV"
+    )
     p_license_verify.set_defaults(func=_cmd_license_verify)
     p_license_activate = license_sub.add_parser("activate", help="verify and install a license file")
     p_license_activate.add_argument("--file", required=True)
+    p_license_activate.add_argument(
+        "--public-key", default=None, help="vendor public key (hex) to verify against; default: embedded/ENV"
+    )
     p_license_activate.set_defaults(func=_cmd_license_activate)
     p_license_sign = license_sub.add_parser("sign", help="vendor: sign a new license with a private key")
     p_license_sign.add_argument("--key-file", required=True)

@@ -129,7 +129,7 @@ def verify_license(doc, public_key: str | None = None, now: datetime | None = No
     return result
 
 
-def _license_status_raw(root: Path | str) -> dict:
+def _license_status_raw(root: Path | str, public_key: str | None = None) -> dict:
     """Read root/license.json and verify it; never raises for a bad file."""
     path = Path(root) / LICENSE_NAME
     if not path.is_file():
@@ -152,26 +152,26 @@ def _license_status_raw(root: Path | str) -> dict:
             "payload": None,
             "days_left": None,
         }
-    result = verify_license(doc)
+    result = verify_license(doc, public_key=public_key)
     result["present"] = True
     return result
 
 
-def license_status(root: Path | str) -> dict:
+def license_status(root: Path | str, public_key: str | None = None) -> dict:
     """License status plus the current edition flag (free until FREE_EDITION flips)."""
-    result = _license_status_raw(root)
+    result = _license_status_raw(root, public_key=public_key)
     result["free_edition"] = FREE_EDITION
     return result
 
 
-def activate_license(license_file: Path | str, root: Path | str) -> dict:
+def activate_license(license_file: Path | str, root: Path | str, public_key: str | None = None) -> dict:
     """Verify a license file and install it as root/license.json."""
     path = Path(license_file)
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise LicenseError(f"license file is unreadable: {exc}") from exc
-    result = verify_license(doc)
+    result = verify_license(doc, public_key=public_key)
     if not result["valid"]:
         raise LicenseError(f"license is not valid: {result['reason']}")
     root_path = Path(root)

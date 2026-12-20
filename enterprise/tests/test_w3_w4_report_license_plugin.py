@@ -317,3 +317,37 @@ class TestCliW2W4:
         assert cli.main(["--home", str(root), "--json", "plugin", "build", "--out", str(plugin_out)]) == 0
         out = json.loads(capsys.readouterr().out)
         assert out["built"] is True and out["scan_ok"] is True
+
+    def test_license_verify_with_explicit_public_key(self, tmp_path, capsys, monkeypatch):
+        monkeypatch.delenv("MCPTOON_ENTERPRISE_LICENSE_PUBLIC_KEY", raising=False)
+        key_file = tmp_path / "key.json"
+        key_file.write_text(json.dumps({"seed": TEST_SEED, "public": TEST_PUBLIC}), encoding="utf-8")
+        lic_file = tmp_path / "license.json"
+        assert cli.main(
+            [
+                "--json", "license", "sign", "--key-file", str(key_file), "--licensee", "Acme",
+                "--issued", "2026-12-20", "--days", "365", "--out", str(lic_file),
+            ]
+        ) == 0
+        out = json.loads(capsys.readouterr().out)
+        assert out["public_key"] == TEST_PUBLIC and "--public-key" in out["verify_with"]
+        # without --public-key the signing key is not the embedded vendor key
+        assert cli.main(["--json", "license", "verify", "--file", str(lic_file)]) == 1
+        captured = capsys.readouterr()
+        assert json.loads(captured.out)["valid"] is False
+        assert "hint:" in captured.err
+        assert cli.main(
+            ["--json", "license", "verify", "--file", str(lic_file), "--public-key", TEST_PUBLIC]
+        ) == 0
+        assert json.loads(capsys.readouterr().out)["valid"] is True
+        root = tmp_path / "home"
+        assert cli.main(
+            [
+                "--home", str(root), "--json", "license", "activate",
+                "--file", str(lic_file), "--public-key", TEST_PUBLIC,
+            ]
+        ) == 0
+        assert json.loads(capsys.readouterr().out)["activated"] is True
+        assert cli.main(["--home", str(root), "--json", "license", "show", "--public-key", TEST_PUBLIC]) == 0
+        out = json.loads(capsys.readouterr().out)
+        assert out["valid"] is True and out["free_edition"] is True and out["licensee"] == "Acme"

@@ -170,10 +170,13 @@ feature.
 ```powershell
 # vendor side: sign a license
 mcptoon-enterprise license sign --key-file team-key.json --licensee "Acme" --plan team --days 365 --seats 5 --features report,plugin --out acme.json
+# prints the signing public key and a ready-to-run verify command
 
-# customer side
-mcptoon-enterprise license verify --file acme.json
-mcptoon-enterprise license activate --file acme.json
+# customer side: verify against the vendor public key
+#   (the embedded key by default; pass --public-key or set
+#    MCPTOON_ENTERPRISE_LICENSE_PUBLIC_KEY for your own key)
+mcptoon-enterprise license verify --file acme.json --public-key <hex public key>
+mcptoon-enterprise license activate --file acme.json --public-key <hex public key>
 mcptoon-enterprise license show
 ```
 
