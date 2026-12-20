@@ -5,6 +5,25 @@ All notable changes to mcptoon will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed — stdio startup no longer waits for upstream manifests (issue #65)
+
+- **`serve` answers `initialize` / `tools/list` immediately.** Under the default
+  `compact` exposure the tool list is the gateway's own tools and no longer
+  depends on upstream manifests; the index is warmed in a background thread and
+  only an actual upstream call waits for it. `prompts/list` likewise no longer
+  blocks, and the gateway's native tools answer without waiting — except the
+  index-reading discovery tools (`mcptoon_manifest`, `mcptoon_servers`,
+  `mcptoon_inspect`), which still wait so they never answer empty mid-warmup.
+- **`shutdown` request is answered with `{}`** instead of `Method not found`
+  (the exit flag was set, but the response was an error). The `exit` notification
+  and `notifications/cancelled` are now handled and logged.
+- **Optional file logging:** `MCPTOON_LOG_FILE` appends timestamped lines
+  (timestamp, pid, level); `MCPTOON_LOG_LEVEL=debug` also logs startup stage
+  timings and each JSON-RPC method with its duration — for hosts that hide the
+  server's stderr.
+
 ## [0.8.53] - 2026-12-15
 
 ### Added — skim-style Python skeleton, built into mcptoon

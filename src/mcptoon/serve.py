@@ -212,6 +212,12 @@ class MCPServerBridge:
         # prompts_index: prompt_name → {path, description} (plugin skills)
         self._prompts_index: dict[str, dict] = {}
         self._initialized = False
+        self._closed = False
+        self._warm_started = False
+        self._warm_error: BaseException | None = None
+        self._prompts_loaded = False
+        self._prompts_lock = threading.Lock()
+        self._start_time = time.time()
         self._lock = threading.Lock()
         self._shutdown = False
         # One bridge is one conversation. The CCR store keys its "already sent
@@ -237,6 +243,33 @@ class MCPServerBridge:
     # Lifecycle
     # ═══════════════════════════════════════════════════
 
+    def start_warmup(self):
+        """Warm the upstream tool index in a background daemon thread.
+
+        Called from ``run()`` so the JSON-RPC handshake (initialize, tools/list)
+        is answered immediately even when upstream servers take a long time to
+        list their tools (issue #65: startup took 78s because tools/list blocked
+        on the index build). Only an actual upstream call waits for the index.
+
+        Returns the thread, or None when initialization already started.
+        """
+        if self._initialized:
+            return None
+        with self._lock:
+            if self._initialized or self._warm_started or self._closed:
+                return None
+            self._warm_started = True
+        t = threading.Thread(target=self._warmup_worker, name="mcptoon-warmup", daemon=True)
+        t.start()
+        return t
+
+    def _warmup_worker(self):
+        try:
+            self._ensure_initialized()
+        except Exception as e:  # keep the protocol loop alive; next call retries
+            self._warm_error = e
+            _log(f"Background index warmup failed: {type(e).__name__}: {e}", "error")
+
     def _ensure_initialized(self):
         """Lazily load config and build tool index on first use.
 
@@ -248,7 +281,11 @@ class MCPServerBridge:
         with self._lock:
             if self._initialized:
                 return
+            _t0 = time.monotonic()
+            _log("initializing bridge: loading config", "debug")
             self._servers = load_config()
+            _log(f"config loaded: {len(self._servers)} server(s) "
+                 f"in {(time.monotonic() - _t0) * 1000:.0f}ms", "debug")
             # Last line of defense: `load_config` already strips the gateway's
             # own entry, but if one ever reaches here the gateway would launch
             # itself recursively (fork bomb, measured 2026-10-12: 294 processes,
@@ -264,9 +301,31 @@ class MCPServerBridge:
             # wrapper in _call_with_timeout can wait 900s, but the client's own
             # deadline fired first at its 30s default (issue #34, 2026-10-22).
             self._pool = MCPClientPool(self._servers, timeout=_get_call_timeout())
+            _t1 = time.monotonic()
             self._build_tool_index()
-            self._build_prompts_index()
+            _log(f"tool index built: {len(self._tool_index)} tool(s) "
+                 f"in {(time.monotonic() - _t1) * 1000:.0f}ms", "debug")
+            self._ensure_prompts_loaded()
+            if self._closed:
+                # close() ran while we were warming (client already left).
+                try:
+                    self._pool.close()
+                except Exception:
+                    pass
+                return
             self._initialized = True
+            _log(f"bridge initialized in {(time.monotonic() - _t0) * 1000:.0f}ms "
+                 f"({len(self._tool_index)} tool(s), {len(self._servers)} server(s))", "debug")
+
+    def _ensure_prompts_loaded(self):
+        """Build the plugin prompt index once, without touching upstream servers."""
+        if self._prompts_loaded:
+            return
+        with self._prompts_lock:
+            if self._prompts_loaded:
+                return
+            self._build_prompts_index()
+            self._prompts_loaded = True
 
     def _build_tool_index(self):
         """Build the namespaced tool index from all configured servers.
@@ -384,6 +443,7 @@ class MCPServerBridge:
 
     def close(self):
         """Clean up resources."""
+        self._closed = True
         if self._pool:
             try:
                 self._pool.close()
@@ -414,6 +474,9 @@ class MCPServerBridge:
                 except (OSError, ValueError):
                     pass
         _log(f"mcptoon serve started — stdio bridge mode (format={self._output_format})")
+        _log(f"process pid={os.getpid()} version={__version__} "
+             f"python={sys.version.split()[0]} cwd={os.getcwd()}", "debug")
+        self.start_warmup()
 
         try:
             for line in sys.stdin:
@@ -435,6 +498,8 @@ class MCPServerBridge:
 
                 if self._shutdown:
                     break
+            else:
+                _log("stdin closed (client closed the pipe)", "debug")
 
         except KeyboardInterrupt:
             _log("Interrupted")
@@ -474,7 +539,16 @@ class MCPServerBridge:
         if req_id is None:
             if method == "notifications/initialized":
                 _log("Client initialized notification received")
+            elif method == "notifications/cancelled":
+                _log(f"Client cancelled request {params.get('requestId')!r}"
+                     f"{' — ' + str(params.get('reason')) if params.get('reason') else ''}")
+            elif method == "exit":
+                _log("Client exit notification received")
+                self._shutdown = True
             return
+
+        _t0 = time.monotonic()
+        _log(f"rpc {method} id={req_id}", "debug")
 
         # 2026-07-28 GA: requests are self-describing. A _meta protocolVersion
         # we cannot speak is rejected up front (UnsupportedProtocolVersionError).
@@ -529,6 +603,13 @@ class MCPServerBridge:
                 result = self._handle_health()
                 result["resultType"] = "complete"
                 self._respond(_make_success(req_id, result))
+            elif method == "shutdown":
+                # MCP lifecycle: answer the shutdown request, then exit once the
+                # client sends `exit` (or closes stdin). Previously this fell into
+                # "Method not found" while still setting _shutdown, so clients saw
+                # an error on a normal close.
+                self._shutdown = True
+                self._respond(_make_success(req_id, {}))
             else:
                 self._respond(_make_error_response(req_id, -32601, f"Method not found: {method}"))
         except MCPError as e:
@@ -536,8 +617,8 @@ class MCPServerBridge:
         except Exception as e:
             self._respond(_make_error_response(req_id, -32603, str(e)[:200]))
 
-        if method == "shutdown":
-            self._shutdown = True
+        _log(f"rpc {method} id={req_id} done in "
+             f"{(time.monotonic() - _t0) * 1000:.0f}ms", "debug")
 
     # ═══════════════════════════════════════════════════
     # MCP Method Handlers
@@ -696,7 +777,7 @@ class MCPServerBridge:
 
     def _handle_list_prompts(self) -> dict:
         """prompts/list: Agent Plugin skills exposed as prompts."""
-        self._ensure_initialized()
+        self._ensure_prompts_loaded()
         prompts = [
             {
                 "name": name,
@@ -714,7 +795,7 @@ class MCPServerBridge:
         """prompts/get: return the skill's markdown as one user message."""
         from .plugin import parse_skill_md
 
-        self._ensure_initialized()
+        self._ensure_prompts_loaded()
         name = str(params.get("name", ""))
         info = self._prompts_index.get(name)
         if info is None:
@@ -764,9 +845,14 @@ class MCPServerBridge:
         Each tool name is namespaced: {server}_{tool} (ADR 0007).
         Thread-safe: reads from _tool_index under RLock.
         """
-        self._ensure_initialized()
-
         compact = config.compact_exposure()
+        # Under `compact` the list is the static set of first-party tools and does
+        # not depend on upstream manifests — so do not wait for the index build
+        # here (issue #65: a slow upstream made the client's initialize+tools/list
+        # handshake time out). The background warmup keeps building the index; an
+        # actual upstream call still waits for it in _handle_call_tool.
+        if not compact:
+            self._ensure_initialized()
 
         with self._tool_index_lock:
             tools: list[dict] = []
@@ -853,10 +939,15 @@ class MCPServerBridge:
         Thread-safe: reads from _tool_index under RLock.
         Timeout: 30s default, configurable via MCPTOON_CALL_TIMEOUT.
         """
-        self._ensure_initialized()
-
         name = params.get("name", "")
         arguments = params.get("arguments", {})
+        # Only calls that need upstream state wait for the index build; the
+        # gateway's own tools answer from what is already in memory (issue #65).
+        # The index-reading discovery tools still wait so they never answer
+        # "no tools" just because warmup is still running.
+        if (not native_tools.is_native(name)
+                or name in ("mcptoon_manifest", "mcptoon_servers", "mcptoon_inspect")):
+            self._ensure_initialized()
 
         # First-party tools are answered by the gateway itself, no upstream needed.
         # Skipped if an upstream tool owns that name (upstream always wins).
@@ -900,6 +991,9 @@ class MCPServerBridge:
         elif name.startswith("mcptoon_"):
             # Reserved prefix, but not one of ours: say so plainly instead of
             # letting split_namespaced misread "mcptoon" as a server name.
+            # An upstream tool may still legitimately own the name, so wait for
+            # the index before deciding it is unknown.
+            self._ensure_initialized()
             with self._tool_index_lock:
                 owned = name in self._tool_index or any(
                     i.get("tool") == name for i in self._tool_index.values())
@@ -1443,10 +1537,38 @@ def _send_response(response: dict):
         _log(f"Failed to send response: {e}")
 
 
-def _log(msg: str):
-    """Log to stderr (stdout is reserved for JSON-RPC protocol)."""
-    sys.stderr.write(f"[mcptoon serve] {msg}\n")
-    sys.stderr.flush()
+_LOG_LEVELS = {"debug": 10, "info": 20, "warn": 30, "warning": 30, "error": 40}
+
+
+def _log(msg: str, level: str = "info"):
+    """Log to stderr (stdout is reserved for JSON-RPC protocol).
+
+    Optional file logging for troubleshooting (e.g. a host that hides the
+    server's stderr, issue #65):
+      MCPTOON_LOG_FILE   append timestamped lines to this file
+      MCPTOON_LOG_LEVEL  debug | info (default) | warn | error
+    Logging must never break the protocol: every write is best-effort.
+    """
+    if _LOG_LEVELS.get(level, 20) < _LOG_LEVELS.get(
+            os.environ.get("MCPTOON_LOG_LEVEL", "info").strip().lower(), 20):
+        return
+    line = (f"[mcptoon serve] {time.strftime('%Y-%m-%dT%H:%M:%S')} "
+            f"pid={os.getpid()} {level.upper()} {msg}\n")
+    try:
+        sys.stderr.write(line)
+        sys.stderr.flush()
+    except Exception:
+        pass
+    path = (os.environ.get("MCPTOON_LOG_FILE") or "").strip()
+    if path:
+        try:
+            parent = os.path.dirname(path)
+            if parent:
+                os.makedirs(parent, exist_ok=True)
+            with open(path, "a", encoding="utf-8") as fh:
+                fh.write(line)
+        except Exception:
+            pass
 
 
 def _get_call_timeout() -> int:
@@ -2471,6 +2593,8 @@ Options:
 Environment:
   MCPTOON_CALL_TIMEOUT    Per-call timeout in seconds (default: 30)
   MCPTOON_CACHE_TTL       Manifest cache TTL in seconds (default: 300)
+  MCPTOON_LOG_FILE        Append timestamped serve logs to this file (default: off)
+  MCPTOON_LOG_LEVEL       Log level: debug | info | warn | error (default: info)
   MCPTOON_CCR_TTL         Smart-compression retrieve TTL in seconds (default: 300)
   MCPTOON_CCR_DIR         Where compressed originals are stored (default: ~/.mcptoon/ccr)
   MCPTOON_AUTH_TOKEN      HTTP mode bearer token (same as --auth)
