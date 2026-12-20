@@ -5,6 +5,20 @@ All notable changes to mcptoon will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.57] - 2026-12-20
+
+### Added — a click-to-read link to the team edition above every badge
+
+- Right under the tagline in both READMEs there is now a single bold link,
+  "Using mcptoon in a team? → Team / Enterprise edition (free in 0.1.x)",
+  pointing at the team section of the website (`https://mcptoon.github.io/#team`,
+  Chinese: `index-zh.html#team`) where the edition is explained with its three
+  capability cards and install steps.
+- The heading of the team / enterprise block below the link row is a link to the
+  same place.
+
+No code changes — metadata only.
+
 ## [0.8.56] - 2026-12-20
 
 ### Changed — the team edition gets one block of its own near the top

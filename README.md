@@ -16,6 +16,10 @@
 </p>
 
 <p align="center">
+  <b><a href="https://mcptoon.github.io/#team">🏢 Using mcptoon in a team? → Team / Enterprise edition (free in 0.1.x)</a></b>
+</p>
+
+<p align="center">
   <sub>If this saves you tokens, please <a href="https://github.com/activeing123/mcptoon/stargazers">star the repo</a> — it helps other builders discover it.</sub>
 </p>
 
@@ -52,7 +56,7 @@
 
 <!-- Team / enterprise edition: one dedicated block so it is visible without scrolling to the bottom -->
 <p align="center">
-  <b>🏢 Team / Enterprise edition — free in 0.1.x, no license key, no account</b><br>
+  <b><a href="https://mcptoon.github.io/#team">🏢 Team / Enterprise edition — free in 0.1.x, no license key, no account</a></b><br>
   <sub>Signed team config (<code>team.json</code> + Ed25519 manifest) · local policy (deny / approval / redact, observe → enforce) · hash-chained audit log · team usage report · Agent Plugins package builder<br>
   <a href="https://github.com/activeing123/mcptoon/blob/main/enterprise/README.md">Docs</a> · <a href="https://pypi.org/project/mcptoon-enterprise/">pip install mcptoon-enterprise</a> — the core stays zero-dependency Apache-2.0, the add-on is one optional package.</sub>
 </p>

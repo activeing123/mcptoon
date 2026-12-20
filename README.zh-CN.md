@@ -16,6 +16,10 @@
 </p>
 
 <p align="center">
+  <b><a href="https://mcptoon.github.io/index-zh.html#team">🏢 团队在用 mcptoon？→ 团队 / 企业版（0.1.x 免费）</a></b>
+</p>
+
+<p align="center">
   <sub>如果它帮你省下了 Token，欢迎 <a href="https://github.com/activeing123/mcptoon/stargazers">点个 Star</a> — 让更多开发者发现它。</sub>
 </p>
 
@@ -52,7 +56,7 @@
 
 <!-- 企业版独立一块，不用滚到底部才看见 -->
 <p align="center">
-  <b>🏢 团队 / 企业版 — 0.1.x 免费，不要许可码，不要账号</b><br>
+  <b><a href="https://mcptoon.github.io/index-zh.html#team">🏢 团队 / 企业版 — 0.1.x 免费，不要许可码，不要账号</a></b><br>
   <sub>带签名的团队配置（<code>team.json</code> + Ed25519 签名清单）· 本地策略拦截（拒绝 / 需批准 / 脱敏，先观察后强制执行）· 哈希链审计日志 · 团队用量报表 · 插件包生成器<br>
   <a href="https://github.com/activeing123/mcptoon/blob/main/enterprise/README.md">文档</a> · <a href="https://pypi.org/project/mcptoon-enterprise/">pip install mcptoon-enterprise</a> —— 核心仍是零依赖 Apache-2.0，企业版只是一个可选包。</sub>
 </p>
