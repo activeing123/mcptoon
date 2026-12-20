@@ -27,6 +27,7 @@
   <a href="#贡献指南"><img src="https://img.shields.io/badge/tests-3379%20passed-success?style=flat-square&logo=pytest&logoColor=white" alt="测试"></a>
   <a href="https://github.com/activeing123/mcptoon"><img src="https://img.shields.io/badge/dependencies-0%20(stdlib%20only)-blue?style=flat-square" alt="零第三方依赖"></a>
   <a href="https://github.com/activeing123/mcptoon/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-informational?style=flat-square" alt="许可证"></a>
+  <a href="https://github.com/activeing123/mcptoon/blob/main/enterprise/README.md"><img src="https://img.shields.io/badge/team%20edition-free%20in%200.1.x-6366F1?style=flat-square" alt="企业版"></a>
 </p>
 
 <!-- 生态与目录收录徽章 -->
@@ -45,7 +46,8 @@
   <b><a href="https://mcptoon.github.io/">🌐 官方网站</a></b> · 
   <b><a href="https://mcptoon.github.io/tools/token-tax/zh/">🧮 30秒 Token 浪费计算器</a></b> · 
   <b><a href="https://github.com/activeing123/mcptoon/blob/main/README.md">🇺🇸 English README</a></b> · 
-  <b><a href="https://github.com/activeing123/mcptoon/blob/main/DEVELOPERS.md">📖 开发者文档</a></b>
+  <b><a href="https://github.com/activeing123/mcptoon/blob/main/DEVELOPERS.md">📖 开发者文档</a></b> · 
+  <b><a href="https://github.com/activeing123/mcptoon/blob/main/enterprise/README.md">🏢 企业版（免费）</a></b>
 </p>
 
 <!-- 现代化 Benchmark SVG -->
@@ -838,7 +840,7 @@ mcptoon 是个人业余项目，个人使用一直免费。要是它砍掉了你
 - **[给个 star](https://github.com/activeing123/mcptoon)** —— 别的开发者就是靠这个找到小工具的。
 
 **团队 / 企业版（0.1.x 免费）。** 可选的附加包
-[`mcptoon-enterprise`](enterprise/README.md) 提供：带签名的团队配置源、本地策略拦截（拒绝 / 需批准 / 脱敏规则）、哈希链审计日志、团队用量报表，以及 Agent Plugins 1.0.0 插件包生成器。0.1.x 版本所有人免费使用，不需要许可码；以后推出收费版本时，`report` 和 `plugin build` 可以改为需要签名许可，策略、审计和团队配置源保持免费。核心 `mcptoon` 仍为 Apache-2.0；附加包为专有软件，见 [enterprise/LICENSE](enterprise/LICENSE) 与 [enterprise/DISCLAIMER.md](enterprise/DISCLAIMER.md)。
+[`mcptoon-enterprise`](https://github.com/activeing123/mcptoon/blob/main/enterprise/README.md) 提供：带签名的团队配置源、本地策略拦截（拒绝 / 需批准 / 脱敏规则）、哈希链审计日志、团队用量报表，以及 Agent Plugins 1.0.0 插件包生成器。0.1.x 版本所有人免费使用，不需要许可码；以后推出收费版本时，`report` 和 `plugin build` 可以改为需要签名许可，策略、审计和团队配置源保持免费。核心 `mcptoon` 仍为 Apache-2.0；附加包为专有软件，见 [enterprise/LICENSE](https://github.com/activeing123/mcptoon/blob/main/enterprise/LICENSE) 与 [enterprise/DISCLAIMER.md](https://github.com/activeing123/mcptoon/blob/main/enterprise/DISCLAIMER.md)。
 
 ---
 

@@ -27,6 +27,7 @@
   <a href="#contributing"><img src="https://img.shields.io/badge/tests-3379%20passed-success?style=flat-square&logo=pytest&logoColor=white" alt="Tests"></a>
   <a href="https://github.com/activeing123/mcptoon"><img src="https://img.shields.io/badge/dependencies-0%20(stdlib%20only)-blue?style=flat-square" alt="Zero Dependencies"></a>
   <a href="https://github.com/activeing123/mcptoon/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-informational?style=flat-square" alt="License"></a>
+  <a href="https://github.com/activeing123/mcptoon/blob/main/enterprise/README.md"><img src="https://img.shields.io/badge/team%20edition-free%20in%200.1.x-6366F1?style=flat-square" alt="Team edition"></a>
 </p>
 
 <!-- Ecosystem & Directory Badges -->
@@ -45,7 +46,8 @@
   <b><a href="https://mcptoon.github.io/">🌐 Official Website</a></b> · 
   <b><a href="https://mcptoon.github.io/tools/token-tax/">🧮 30s Token Tax Calculator</a></b> · 
   <b><a href="https://github.com/activeing123/mcptoon/blob/main/README.zh-CN.md">🇨🇳 中文文档</a></b> · 
-  <b><a href="https://github.com/activeing123/mcptoon/blob/main/DEVELOPERS.md">📖 Developer Docs</a></b>
+  <b><a href="https://github.com/activeing123/mcptoon/blob/main/DEVELOPERS.md">📖 Developer Docs</a></b> · 
+  <b><a href="https://github.com/activeing123/mcptoon/blob/main/enterprise/README.md">🏢 Team Edition (free)</a></b>
 </p>
 
 <!-- Modern Benchmark SVG -->
@@ -84,7 +86,7 @@ No more hunting for install docs. It first <b>scans and takes over the tools you
 </table>
 
 <p align="center">
-  <sub>Also: OpenAPI / GraphQL passthrough · OAuth · MCP resources &amp; prompts · saved connections · code sandbox — <a href="#all-commands">see All commands</a>.</sub>
+  <sub>Also: OpenAPI / GraphQL passthrough · OAuth · MCP resources &amp; prompts · saved connections · code sandbox · <a href="https://github.com/activeing123/mcptoon/blob/main/enterprise/README.md">team edition</a> (policy, audit, usage report — free in 0.1.x) — <a href="#all-commands">see All commands</a>.</sub>
 </p>
 
 <p align="center">
@@ -972,14 +974,14 @@ context bill:
 - **[Star the repo](https://github.com/activeing123/mcptoon)** — that's how other builders find small tools.
 
 **Team / enterprise edition (free in 0.1.x).** An optional add-on package,
-[`mcptoon-enterprise`](enterprise/README.md), adds a signed team config source,
+[`mcptoon-enterprise`](https://github.com/activeing123/mcptoon/blob/main/enterprise/README.md), adds a signed team config source,
 local policy enforcement (deny / approve / redact rules), a hash-chained audit
 log, a team usage report, and an Agent Plugins 1.0.0 package builder. It is
 free for everyone in 0.1.x — no license key needed. Later paid releases can
 require a signed license for `report` and `plugin build`; policy, audit and the
 team config source stay free. The core `mcptoon` package stays Apache-2.0; the
-add-on is proprietary — see [enterprise/LICENSE](enterprise/LICENSE) and
-[enterprise/DISCLAIMER.md](enterprise/DISCLAIMER.md).
+add-on is proprietary — see [enterprise/LICENSE](https://github.com/activeing123/mcptoon/blob/main/enterprise/LICENSE) and
+[enterprise/DISCLAIMER.md](https://github.com/activeing123/mcptoon/blob/main/enterprise/DISCLAIMER.md).
 
 ---
 
