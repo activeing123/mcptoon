@@ -5,6 +5,21 @@ All notable changes to mcptoon will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.55] - 2026-12-20
+
+### Changed — team edition is visible on the PyPI page too
+
+- **README (EN + zh-CN) top:** added a "team edition — free in 0.1.x" badge, a
+  link in the top link row and a clause in the feature summary line, all pointing
+  at absolute GitHub URLs so they render on PyPI as well as on GitHub. The
+  `mcptoon-enterprise` links inside the enterprise section are absolute too.
+- **Docs:** `docs/llms.txt` and `docs/README-details.md` now describe the team /
+  enterprise edition (signed team config, local policy, audit log, usage report,
+  plugin package).
+
+This release carries no code changes — it re-publishes the package metadata so
+the PyPI project page shows the team edition entry points.
+
 ## [0.8.54] - 2026-12-20
 
 ### Fixed — stdio startup no longer waits for upstream manifests (issue #65)
