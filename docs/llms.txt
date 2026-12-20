@@ -57,6 +57,18 @@ not for every turn it runs.
 - [Cursor](https://mcptoon.github.io/integrations/cursor.md)
 - [opencode](https://mcptoon.github.io/integrations/opencode.md)
 
+## Team / Enterprise edition (free in 0.1.x)
+
+An optional add-on package, `mcptoon-enterprise` (`pip install mcptoon-enterprise`), for teams that share one config and want local guardrails on top. The core `mcptoon` package stays zero-dependency Apache-2.0; the add-on is separate and proprietary, free in 0.1.x (no license key).
+
+- Signed team config source — `team.json` + an Ed25519-signed `manifest.json` in one git repo; `mcptoon-enterprise init|pull|check|status|keygen|sign` fetch and verify it; secret scan on `init` / `check`.
+- Local policy — `mcptoon-enterprise policy check` / `policy explain`: per tool and argument rules (deny / require approval / redact), `observe` mode first then `enforce`; a malformed policy stops the call instead of letting it through.
+- Audit log — hash-chained `audit.jsonl` (`mcptoon-enterprise audit verify|export`); every call recorded, export as JSON or JSONL.
+- Team usage report — `mcptoon-enterprise report` — calls, tokens, blocked calls, per server / tool / day.
+- Plugin package — `mcptoon-enterprise plugin build` produces an Agent Plugins 1.0.0 folder with the team's skills, validated by `mcptoon plugin scan`.
+
+Docs: https://github.com/activeing123/mcptoon/blob/main/enterprise/README.md · PyPI: https://pypi.org/project/mcptoon-enterprise/
+
 ## Source of truth
 
 - [Repository](https://github.com/activeing123/mcptoon) — code, issues, releases; [CHANGELOG](https://github.com/activeing123/mcptoon/blob/main/CHANGELOG.md).

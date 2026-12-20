@@ -394,3 +394,23 @@ back? One `--full` is native MCP. No lock-in.
 **In one line: zero protocol changes, formats live in the output layer, worst case falls
 back to JSON.** The feared "server can't understand the custom format" cannot happen.
 Servers always hear standard JSON-RPC.
+
+## 7. Team / enterprise edition
+
+An optional add-on package, `mcptoon-enterprise` (`pip install mcptoon-enterprise`), for
+teams that share one config and want guardrails plus a record of what ran. Core `mcptoon`
+stays zero-dependency Apache-2.0; the add-on is a separate package (proprietary, free in
+0.1.x — no license key).
+
+| Piece | What it does | Command |
+|-------|--------------|---------|
+| Signed team config | `team.json` + Ed25519-signed `manifest.json` in one git repo; verify before install; secret scan | `mcptoon-enterprise init \| pull \| check \| status \| keygen \| sign` |
+| Local policy | per tool and argument rules: deny / require approval / redact; `observe` then `enforce`; a malformed policy stops the call | `mcptoon-enterprise policy check \| explain` |
+| Audit log | hash-chained `audit.jsonl`, every call recorded, export JSON / JSONL | `mcptoon-enterprise audit verify \| export` |
+| Team usage report | calls, tokens, blocked calls per server / tool / day | `mcptoon-enterprise report` |
+| Plugin package | Agent Plugins 1.0.0 folder with the team's skills, validated by `mcptoon plugin scan` | `mcptoon-enterprise plugin build` |
+
+Policy, audit and the team config source stay free; later paid releases may gate only
+`report` and `plugin build` behind a signed license.
+Docs: <https://github.com/activeing123/mcptoon/blob/main/enterprise/README.md> ·
+PyPI: <https://pypi.org/project/mcptoon-enterprise/>
