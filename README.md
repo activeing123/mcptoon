@@ -50,6 +50,13 @@
   <b><a href="https://github.com/activeing123/mcptoon/blob/main/enterprise/README.md">🏢 Team Edition (free)</a></b>
 </p>
 
+<!-- Team / enterprise edition: one dedicated block so it is visible without scrolling to the bottom -->
+<p align="center">
+  <b>🏢 Team / Enterprise edition — free in 0.1.x, no license key, no account</b><br>
+  <sub>Signed team config (<code>team.json</code> + Ed25519 manifest) · local policy (deny / approval / redact, observe → enforce) · hash-chained audit log · team usage report · Agent Plugins package builder<br>
+  <a href="https://github.com/activeing123/mcptoon/blob/main/enterprise/README.md">Docs</a> · <a href="https://pypi.org/project/mcptoon-enterprise/">pip install mcptoon-enterprise</a> — the core stays zero-dependency Apache-2.0, the add-on is one optional package.</sub>
+</p>
+
 <!-- Modern Benchmark SVG -->
 <p align="center">
   <img src="https://raw.githubusercontent.com/activeing123/mcptoon/main/assets/benchmark.svg" alt="mcptoon Benchmark: 71,929 to 581 tokens (-99.2%)" width="100%" style="max-width: 960px; border-radius: 12px; margin: 16px 0;">

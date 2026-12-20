@@ -5,6 +5,19 @@ All notable changes to mcptoon will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.56] - 2026-12-20
+
+### Changed — the team edition gets one block of its own near the top
+
+- Both READMEs (EN and zh-CN) now carry a dedicated two-line block right under
+  the top link row: what the team / enterprise edition is (signed team config,
+  local policy, hash-chained audit log, team usage report, plugin package), that
+  it is free in 0.1.x with no license key or account, and where to install it
+  (`pip install mcptoon-enterprise`). A badge and a nav link alone were too easy
+  to miss, and the detailed section sits past a thousand lines.
+
+No code changes — metadata only, so the PyPI project page shows the new block.
+
 ## [0.8.55] - 2026-12-20
 
 ### Changed — team edition is visible on the PyPI page too

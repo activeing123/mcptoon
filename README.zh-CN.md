@@ -50,6 +50,13 @@
   <b><a href="https://github.com/activeing123/mcptoon/blob/main/enterprise/README.md">🏢 企业版（免费）</a></b>
 </p>
 
+<!-- 企业版独立一块，不用滚到底部才看见 -->
+<p align="center">
+  <b>🏢 团队 / 企业版 — 0.1.x 免费，不要许可码，不要账号</b><br>
+  <sub>带签名的团队配置（<code>team.json</code> + Ed25519 签名清单）· 本地策略拦截（拒绝 / 需批准 / 脱敏，先观察后强制执行）· 哈希链审计日志 · 团队用量报表 · 插件包生成器<br>
+  <a href="https://github.com/activeing123/mcptoon/blob/main/enterprise/README.md">文档</a> · <a href="https://pypi.org/project/mcptoon-enterprise/">pip install mcptoon-enterprise</a> —— 核心仍是零依赖 Apache-2.0，企业版只是一个可选包。</sub>
+</p>
+
 <!-- 现代化 Benchmark SVG -->
 <p align="center">
   <img src="https://raw.githubusercontent.com/activeing123/mcptoon/main/assets/benchmark.svg" alt="mcptoon Benchmark: 71,929 to 581 tokens (-99.2%)" width="100%" style="max-width: 960px; border-radius: 12px; margin: 16px 0;">
