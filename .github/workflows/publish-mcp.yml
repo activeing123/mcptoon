@@ -23,6 +23,10 @@ permissions:
 
 jobs:
   publish:
+    # Only core vX.Y.Z releases publish the mcptoon registry record.
+    # Enterprise releases use mcptoon-enterprise-vX.Y.Z and would otherwise
+    # re-read server.json and try to push an already-published core version.
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'v')
     runs-on: ubuntu-latest
     # Gives every registry publish a visible deploy history; this is what we lacked
     # when 0.7.0 and 0.7.2 were pushed from a laptop.

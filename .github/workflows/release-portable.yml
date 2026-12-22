@@ -28,6 +28,9 @@ permissions:
 
 jobs:
   portable-zip:
+    # Only core vX.Y.Z releases attach the core portable artifact; enterprise
+    # releases use mcptoon-enterprise-vX.Y.Z and are not this package.
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'v')
     runs-on: windows-latest
     steps:
     - name: Resolve the tag

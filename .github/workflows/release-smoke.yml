@@ -22,6 +22,10 @@ on:
 
 jobs:
   pypi-smoke:
+    # Enterprise releases use mcptoon-enterprise-vX.Y.Z and are not core
+    # mcptoon releases; running this check for them waits for a nonexistent
+    # core version and leaves a permanent red run.
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'v')
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
