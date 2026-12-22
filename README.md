@@ -16,6 +16,12 @@
 </p>
 
 <p align="center">
+  <b><a href="https://mcptoon.github.io/">🌐 Website</a></b> ·
+  <b><a href="https://mcptoon.github.io/guides/quickstart/">🚀 Quick Start (3 steps)</a></b> ·
+  <b><a href="https://mcptoon.github.io/plugins/">🧩 Plugin Directory</a></b>
+</p>
+
+<p align="center">
   <b><a href="https://mcptoon.github.io/#team">🏢 Using mcptoon in a team? → Team / Enterprise edition (free in 0.1.x)</a></b>
 </p>
 
@@ -25,6 +31,7 @@
 
 <!-- Primary Status Badges -->
 <p align="center">
+  <a href="https://mcptoon.github.io/"><img src="https://img.shields.io/badge/website-mcptoon.github.io-58a6ff?style=flat-square" alt="Website"></a>
   <a href="https://pypi.org/project/mcptoon/"><img src="https://img.shields.io/pypi/v/mcptoon?style=flat-square&color=238636&logo=pypi&logoColor=white" alt="PyPI version"></a>
   <a href="https://github.com/activeing123/mcptoon/stargazers"><img src="https://img.shields.io/github/stars/activeing123/mcptoon?style=flat-square&logo=github&color=58a6ff" alt="GitHub Stars"></a>
   <a href="https://github.com/activeing123/mcptoon/actions"><img src="https://img.shields.io/github/actions/workflow/status/activeing123/mcptoon/ci.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white" alt="CI Build"></a>

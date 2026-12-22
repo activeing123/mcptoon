@@ -16,6 +16,12 @@
 </p>
 
 <p align="center">
+  <b><a href="https://mcptoon.github.io/">🌐 官网</a></b> ·
+  <b><a href="https://mcptoon.github.io/guides/quickstart/zh/">🚀 三步快速上手</a></b> ·
+  <b><a href="https://mcptoon.github.io/plugins/zh/">🧩 插件目录</a></b>
+</p>
+
+<p align="center">
   <b><a href="https://mcptoon.github.io/index-zh.html#team">🏢 团队在用 mcptoon？→ 团队 / 企业版（0.1.x 免费）</a></b>
 </p>
 
@@ -25,6 +31,7 @@
 
 <!-- 核心权威徽章 -->
 <p align="center">
+  <a href="https://mcptoon.github.io/"><img src="https://img.shields.io/badge/website-mcptoon.github.io-58a6ff?style=flat-square" alt="官网"></a>
   <a href="https://pypi.org/project/mcptoon/"><img src="https://img.shields.io/pypi/v/mcptoon?style=flat-square&color=238636&logo=pypi&logoColor=white" alt="PyPI 版本"></a>
   <a href="https://github.com/activeing123/mcptoon/stargazers"><img src="https://img.shields.io/github/stars/activeing123/mcptoon?style=flat-square&logo=github&color=58a6ff" alt="GitHub Stars"></a>
   <a href="https://github.com/activeing123/mcptoon/actions"><img src="https://img.shields.io/github/actions/workflow/status/activeing123/mcptoon/ci.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white" alt="CI 构建"></a>
