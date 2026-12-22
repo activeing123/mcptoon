@@ -7354,7 +7354,7 @@ def _cmd_plugin(rest, fmt):
         _err("")
         _err("Subcommands:")
         _err("  scan <dir>        Validate a plugin package (read-only)")
-        _err("  install <dir>     Install a plugin into every agent (v0.7.1)")
+        _err("  install <dir|zip|url>  Install a plugin into every agent")
         _err("  list              List installed plugins (v0.7.1)")
         _err("  remove <name>     Remove a plugin (v0.7.1)")
         sys.exit(1)
@@ -7375,14 +7375,14 @@ def _cmd_plugin(rest, fmt):
 
 
 def _cmd_plugin_install(args):
-    """mcptoon plugin install <dir> [--force] [--no-sync]"""
+    """mcptoon plugin install <dir|zip|url> [--force] [--no-sync]"""
     from .plugin import install_plugin
 
     force = "--force" in args
     sync_agents = "--no-sync" not in args
     positional = [a for a in args if not a.startswith("--")]
     if not positional:
-        print("Usage: mcptoon plugin install <plugin-dir> [--force] [--no-sync]")
+        print("Usage: mcptoon plugin install <plugin-dir|plugin.zip|https://...zip> [--force] [--no-sync]")
         sys.exit(1)
 
     result = install_plugin(positional[0], force=force, sync_agents=sync_agents)
@@ -7422,7 +7422,7 @@ def _cmd_plugin_list(fmt):
         print(_json.dumps(plugins, indent=2, ensure_ascii=False))
         return
     if not plugins:
-        print("No plugins installed. Try: mcptoon plugin install <dir>")
+        print("No plugins installed. Try: mcptoon plugin install <dir|zip|url>")
         return
     print(f"── Installed plugins: {len(plugins)} ──")
     for p in plugins:
@@ -7795,7 +7795,7 @@ Usage:
     mcptoon upgrade --check               Report only; exit 1 if a newer release exists
 
     mcptoon plugin scan <dir>             Validate an Agent Plugins 1.0.0 package
-    mcptoon plugin install <dir>          Install a plugin into every agent
+    mcptoon plugin install <dir|zip|url>  Install a plugin into every agent
     mcptoon plugin list                   List installed plugins
     mcptoon plugin remove <name>          Remove a plugin
 

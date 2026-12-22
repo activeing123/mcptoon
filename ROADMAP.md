@@ -2,7 +2,7 @@
 
 > **唯一权威路线图。所有版本计划以此文件为准。**
 > **最后更新**: 2026-11-28
-> **当前版本**: v0.8.57 | 3381 passed + 2 skipped | 0 依赖 | Agent Plugins Spec 1.0.0
+> **当前版本**: v0.8.57 | 3386 passed + 3 skipped | 0 依赖 | Agent Plugins Spec 1.0.0
 > **目标**: 让"零配置 + Token 效率"成为轻量 CLI 区间的事实标准
 > **版本策略**: 产品上小步维护，**战略重心 = 推广与转化**（2026-08-27 用户定调）
 
@@ -56,7 +56,7 @@ X/Reddit 一图+一句话     知乎/掘金/公号投放         一键安装脚
 ```
 
 - **待执行**：长文润色发布、短视频渲染（hyperframes 可用）、
-  「小白使用手册」独立页、渠道分发。
+  「快速上手」独立页（已发布）、渠道分发。
 - **推广物料审核流**：全部产物先落本地 → 用户审核 → 批准后才推 GitHub/发布。
 
 ---
@@ -69,7 +69,7 @@ X/Reddit 一图+一句话     知乎/掘金/公号投放         一键安装脚
 | A1 | `mcptoon quickstart` 输出"成就感"改造（找到 N 个工具 → 大字庆祝 + 使用引导） | ✅ v0.7.2 | "🎉 N tools ready across M servers!" + Now you can |
 | A2 | `mcptoon demo` 输出小白化（前后对比大数字 + "现在你可以…"） | ✅ v0.7.2 | SAME data X% fewer + Now you can 清单 |
 | A3 | 一键安装脚本（install.ps1 / install.sh：检测 Python → 安装 → quickstart） | ✅ v0.7.2 | README 双语已挂一行命令 |
-| A4 | 「小白使用手册」独立页（图 + 三步 + FAQ + 反馈入口） | ⬜ | 篇三长文配套 |
+| A4 | 「快速上手」独立页（图 + 三步 + FAQ + 反馈入口） | ✅ 已发布 | `mcptoon.github.io/guides/quickstart/` + `/zh/` |
 | A5 | 上下文税计算器（浏览器本地跑的估算页） | ✅ 2026-09-05 | `docs/tools/token-tax/index.html` → mcptoon.github.io/tools/token-tax/ ；`tests/test_calculator.py` 钉住"零网络 + 率值来自 benchmark 工件 + 免责声明不许删" |
 | A6 | `python -m mcptoon.bench_tokens`（把复现脚本装进包里） | ✅ 2026-09-29 | 装进包（`src/mcptoon/bench_tokens.py`，`scripts/` 退化为转发壳）；pip 用户无需克隆即可复现 README 那张三格式表；tiktoken 仍可选、缺了打印 `pip install tiktoken`；`tests/test_bench_tokens.py` 8 项钉住 |
 
@@ -78,7 +78,7 @@ X/Reddit 一图+一句话     知乎/掘金/公号投放         一键安装脚
 |---|----|------|------|
 | P1 | Agent Plugins Spec 1.0.0 全支持（scan/install/list/remove） | ✅ v0.7.1 | GitHub Release v0.7.1 |
 | P2 | 官方示例插件 `plugin/mcptoon-skills`（connect/authoring/triage 三技能，"吃自己的狗粮"） | ✅ 2026-09-01 | scan ✅ install ✅ serve 桥接 ✅ |
-| P3 | 插件目录页 / `plugin install` 从 URL/zip 直装 | ⬜ | 等生态起量再投 |
+| P3 | 插件目录页 / `plugin install` 从 URL/zip 直装 | ✅ 已发布 | `plugin install <dir|zip|url>`；`mcptoon.github.io/plugins/` + `/zh/` |
 
 ### B. MCP 规范跟进（技术信誉）
 | # | 项 | 状态 |

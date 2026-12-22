@@ -358,7 +358,7 @@ mcptoon skills manifest         # the one-line resident pointer (39 tokens)
 mcptoon skills sync <src>       # distribute a skill catalog to every agent's folder
 mcptoon skills add|remove <name> # create a skill in the source / retire it to the archive
 mcptoon bench                   # prove the savings on this machine (tools + skills, one table)
-mcptoon plugin install <dir>    # install an Agent Plugins 1.0.0 plugin
+mcptoon plugin install <dir|zip|url>  # install an Agent Plugins 1.0.0 plugin
 mcptoon serve                   # run as an MCP server (stdio/HTTP) — MCP 2026-07-28: stateless-first, server/discover, cacheable list results
 mcptoon demo                    # one command, live demo on your machine
 mcptoon doctor                  # self-check: Python, config, connectivity

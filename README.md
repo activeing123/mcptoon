@@ -28,7 +28,7 @@
   <a href="https://pypi.org/project/mcptoon/"><img src="https://img.shields.io/pypi/v/mcptoon?style=flat-square&color=238636&logo=pypi&logoColor=white" alt="PyPI version"></a>
   <a href="https://github.com/activeing123/mcptoon/stargazers"><img src="https://img.shields.io/github/stars/activeing123/mcptoon?style=flat-square&logo=github&color=58a6ff" alt="GitHub Stars"></a>
   <a href="https://github.com/activeing123/mcptoon/actions"><img src="https://img.shields.io/github/actions/workflow/status/activeing123/mcptoon/ci.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white" alt="CI Build"></a>
-  <a href="#contributing"><img src="https://img.shields.io/badge/tests-3381%20passed-success?style=flat-square&logo=pytest&logoColor=white" alt="Tests"></a>
+  <a href="#contributing"><img src="https://img.shields.io/badge/tests-3386%20passed-success?style=flat-square&logo=pytest&logoColor=white" alt="Tests"></a>
   <a href="https://github.com/activeing123/mcptoon"><img src="https://img.shields.io/badge/dependencies-0%20(stdlib%20only)-blue?style=flat-square" alt="Zero Dependencies"></a>
   <a href="https://github.com/activeing123/mcptoon/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-informational?style=flat-square" alt="License"></a>
   <a href="https://github.com/activeing123/mcptoon/blob/main/enterprise/README.md"><img src="https://img.shields.io/badge/team%20edition-free%20in%200.1.x-6366F1?style=flat-square" alt="Team edition"></a>
@@ -845,7 +845,7 @@ mcptoon install <name> --npm|--pip|--url <pkg>  # install + auto-generate handle
 mcptoon install --search <kw>   # search the live registries (nothing installed)
 mcptoon update                  # refresh each server's cached tool surface; report what moved
 mcptoon upgrade                 # update mcptoon itself to the latest PyPI release
-mcptoon plugin install <dir>    # install an Agent Plugins 1.0.0 plugin
+mcptoon plugin install <dir|zip|url>  # install an Agent Plugins 1.0.0 plugin
 mcptoon sync                    # sync native config to every detected agent
 mcptoon health                  # health-check every MCP server
 mcptoon serve                   # run as an MCP server (stdio/HTTP)
@@ -959,7 +959,7 @@ git clone https://github.com/activeing123/mcptoon.git
 cd mcptoon
 pip install -e . --no-build-isolation
 pip install pytest pytest-cov
-python -m pytest tests/ -v   # 3381 passed, 2 skipped
+python -m pytest tests/ -v   # 3386 passed, 3 skipped
 ```
 
 Three hard rules: zero dependencies (CI-enforced), new behavior ships with tests, Windows

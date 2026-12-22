@@ -35,7 +35,11 @@ import json
 import os
 import re
 import shutil
+import stat
+import tempfile
 import time
+import urllib.request
+import zipfile
 from pathlib import Path
 
 from .config import CONFIG_DIR
@@ -45,6 +49,12 @@ MCP_SCHEMA_URL = "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json"
 
 PLUGIN_ROOT_VAR = "${PLUGIN_ROOT}"
 PLUGIN_DATA_VAR = "${PLUGIN_DATA}"
+
+# A plugin is a small folder (manifest + skills + server config). These caps
+# keep a malformed or hostile archive from filling the disk or exhausting
+# memory before the existing validator gets a chance to reject it.
+_MAX_PLUGIN_ZIP_BYTES = 50 * 1024 * 1024
+_MAX_PLUGIN_ZIP_ENTRIES = 5000
 
 # plugin.json top-level: closed list. Unknown keys → warning (ignored).
 _PLUGIN_TOP_KEYS = {
@@ -750,17 +760,88 @@ def _build_server_entry(server_name: str, entry: dict,
     return None  # unreachable: scan filtered types already
 
 
-def install_plugin(source: str, force: bool = False,
-                   sync_agents: bool = True) -> dict:
-    """Install an Agent Plugin into mcptoon and every synced agent.
+def _is_http_url(source: str) -> bool:
+    return source.lower().startswith(("http://", "https://"))
 
-    Steps: scan (reject invalid) → copy to ~/.mcptoon/plugins/<name>/
-    (create persistent data dir) → merge mcpServers into config.json under
-    "<plugin>:<server>" namespaces with pre-expanded paths → trigger sync.
 
-    The plugin data directory survives `--force` upgrades (spec §PLUGIN_DATA).
-    """
-    source_path = Path(source)
+def _download_plugin_zip(url: str, dest: Path) -> None:
+    """Download a plugin archive with a hard size cap."""
+    req = urllib.request.Request(url, headers={"User-Agent": "mcptoon"})
+    total = 0
+    with urllib.request.urlopen(req, timeout=30) as resp, open(dest, "wb") as out:
+        while True:
+            chunk = resp.read(1024 * 1024)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > _MAX_PLUGIN_ZIP_BYTES:
+                raise ValueError(
+                    f"plugin archive exceeds {_MAX_PLUGIN_ZIP_BYTES // (1024 * 1024)} MB"
+                )
+            out.write(chunk)
+
+
+def _safe_extract_plugin_zip(zip_path: Path, dest: Path) -> None:
+    """Extract a plugin zip without allowing path traversal or symlinks."""
+    try:
+        zf = zipfile.ZipFile(zip_path)
+    except (zipfile.BadZipFile, OSError) as e:
+        raise ValueError(f"not a valid zip archive: {e}") from e
+
+    with zf:
+        infos = zf.infolist()
+        if len(infos) > _MAX_PLUGIN_ZIP_ENTRIES:
+            raise ValueError(
+                f"plugin archive has too many entries (limit {_MAX_PLUGIN_ZIP_ENTRIES})"
+            )
+        total = 0
+        for info in infos:
+            name = info.filename.replace("\\", "/")
+            if name.startswith("/") or re.match(r"^[A-Za-z]:", name):
+                raise ValueError(f"unsafe path in archive: {info.filename}")
+            parts = [p for p in name.split("/") if p not in ("", ".")]
+            if any(p == ".." for p in parts):
+                raise ValueError(f"unsafe path in archive: {info.filename}")
+            mode = info.external_attr >> 16
+            if stat.S_ISLNK(mode):
+                raise ValueError(f"symlink not allowed in archive: {info.filename}")
+            total += info.file_size
+            if total > _MAX_PLUGIN_ZIP_BYTES:
+                raise ValueError(
+                    f"plugin archive expands past {_MAX_PLUGIN_ZIP_BYTES // (1024 * 1024)} MB"
+                )
+            target = dest.joinpath(*parts)
+            if info.is_dir():
+                target.mkdir(parents=True, exist_ok=True)
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with zf.open(info) as src, open(target, "wb") as out:
+                shutil.copyfileobj(src, out)
+
+
+def _find_plugin_root(extracted: Path) -> Path:
+    """Return the folder containing plugin.json; accept one wrapper folder."""
+    if (extracted / "plugin.json").is_file():
+        return extracted
+    candidates = [
+        p for p in extracted.iterdir()
+        if p.is_dir() and (p / "plugin.json").is_file()
+    ]
+    if len(candidates) == 1:
+        return candidates[0]
+    if len(candidates) > 1:
+        raise ValueError(
+            "zip contains multiple plugin roots; package exactly one plugin"
+        )
+    raise ValueError(
+        "zip must contain plugin.json at its root or inside one top-level folder"
+    )
+
+
+def _install_plugin_from_dir(source_path: Path, force: bool = False,
+                             sync_agents: bool = True,
+                             source_label: str | None = None) -> dict:
+    """Install a validated plugin folder (the local-directory path)."""
     report = scan_plugin(str(source_path))
     if not report["ok"]:
         return {"ok": False, "stage": "scan", "fatal": report["fatal"]}
@@ -835,7 +916,7 @@ def install_plugin(source: str, force: bool = False,
         "version": version,
         "installed_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
         "servers": installed_servers,
-        "source": str(source_path),
+        "source": source_label or str(source_path),
     }
     _save_registry(reg)
 
@@ -852,6 +933,55 @@ def install_plugin(source: str, force: bool = False,
     if sync_agents:
         result["sync"] = _trigger_sync()
     return result
+
+
+def _install_plugin_zip(zip_path: Path, force: bool, sync_agents: bool,
+                        source_label: str) -> dict:
+    """Extract a plugin archive and install the folder inside it."""
+    with tempfile.TemporaryDirectory(prefix="mcptoon-plugin-") as tmp:
+        extracted = Path(tmp)
+        try:
+            _safe_extract_plugin_zip(zip_path, extracted)
+        except (ValueError, OSError) as e:
+            return {"ok": False, "stage": "extract", "message": str(e)[:300]}
+        try:
+            root = _find_plugin_root(extracted)
+        except ValueError as e:
+            return {"ok": False, "stage": "package", "message": str(e)[:300]}
+        return _install_plugin_from_dir(
+            root, force=force, sync_agents=sync_agents,
+            source_label=source_label,
+        )
+
+
+def install_plugin(source: str, force: bool = False,
+                   sync_agents: bool = True) -> dict:
+    """Install an Agent Plugin from a folder, a local zip, or an HTTP(S) zip URL.
+
+    The source is validated first, then copied to ~/.mcptoon/plugins/<name>/.
+    The plugin data directory survives `--force` upgrades (spec §PLUGIN_DATA).
+    """
+    if _is_http_url(source):
+        with tempfile.TemporaryDirectory(prefix="mcptoon-plugin-") as tmp:
+            zip_path = Path(tmp) / "plugin.zip"
+            try:
+                _download_plugin_zip(source, zip_path)
+            except (OSError, ValueError) as e:
+                return {"ok": False, "stage": "download", "message": str(e)[:300]}
+            return _install_plugin_zip(
+                zip_path, force=force, sync_agents=sync_agents,
+                source_label=source,
+            )
+    source_path = Path(source)
+    if source_path.is_file() and source_path.suffix.lower() == ".zip":
+        return _install_plugin_zip(
+            source_path, force=force, sync_agents=sync_agents,
+            source_label=str(source_path),
+        )
+    return _install_plugin_from_dir(
+        source_path, force=force, sync_agents=sync_agents,
+        source_label=str(source_path),
+    )
 
 
 def _trigger_sync() -> dict:

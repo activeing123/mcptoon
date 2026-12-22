@@ -28,7 +28,7 @@
   <a href="https://pypi.org/project/mcptoon/"><img src="https://img.shields.io/pypi/v/mcptoon?style=flat-square&color=238636&logo=pypi&logoColor=white" alt="PyPI 版本"></a>
   <a href="https://github.com/activeing123/mcptoon/stargazers"><img src="https://img.shields.io/github/stars/activeing123/mcptoon?style=flat-square&logo=github&color=58a6ff" alt="GitHub Stars"></a>
   <a href="https://github.com/activeing123/mcptoon/actions"><img src="https://img.shields.io/github/actions/workflow/status/activeing123/mcptoon/ci.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white" alt="CI 构建"></a>
-  <a href="#贡献指南"><img src="https://img.shields.io/badge/tests-3381%20passed-success?style=flat-square&logo=pytest&logoColor=white" alt="测试"></a>
+  <a href="#贡献指南"><img src="https://img.shields.io/badge/tests-3386%20passed-success?style=flat-square&logo=pytest&logoColor=white" alt="测试"></a>
   <a href="https://github.com/activeing123/mcptoon"><img src="https://img.shields.io/badge/dependencies-0%20(stdlib%20only)-blue?style=flat-square" alt="零第三方依赖"></a>
   <a href="https://github.com/activeing123/mcptoon/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-informational?style=flat-square" alt="许可证"></a>
   <a href="https://github.com/activeing123/mcptoon/blob/main/enterprise/README.md"><img src="https://img.shields.io/badge/team%20edition-free%20in%200.1.x-6366F1?style=flat-square" alt="企业版"></a>
@@ -733,7 +733,7 @@ mcptoon install <name> --npm|--pip|--url <pkg>  # 安装 + 自动生成 handler
 mcptoon install --search <kw>   # 搜上游注册表（只列不装）
 mcptoon update                  # 刷新各服务器缓存的工具面，报告漂移
 mcptoon upgrade                 # 把 mcptoon 自身升级到 PyPI 最新版
-mcptoon plugin install <dir>    # 安装 Agent Plugins 1.0.0 插件
+mcptoon plugin install <dir|zip|url>  # 安装 Agent Plugins 1.0.0 插件
 mcptoon sync                    # 把配置同步到每个检测到的 Agent
 mcptoon health                  # 健康检查每个 MCP 服务器
 mcptoon serve                   # 作为一个 MCP 服务器运行（stdio/HTTP）
@@ -834,7 +834,7 @@ git clone https://github.com/activeing123/mcptoon.git
 cd mcptoon
 pip install -e . --no-build-isolation
 pip install pytest pytest-cov
-python -m pytest tests/ -v   # 3381 passed, 2 skipped
+python -m pytest tests/ -v   # 3386 passed, 3 skipped
 ```
 
 三条硬规则：零依赖（CI 强制）、新功能必须带测试、Windows 是一等目标。新手可以先看 [CONTRIBUTING.md](https://github.com/activeing123/mcptoon/blob/main/CONTRIBUTING.md) 和 [DEVELOPERS.md](https://github.com/activeing123/mcptoon/blob/main/DEVELOPERS.md)。
