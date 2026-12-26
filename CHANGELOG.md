@@ -5,6 +5,33 @@ All notable changes to mcptoon will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.58] - 2026-12-26
+
+### Added — install Agent Plugins from a zip archive or a URL
+
+- `mcptoon plugin install <source>` now accepts a local `.zip` archive or an
+  HTTP(S) URL pointing at a zip, in addition to a folder. All three routes run
+  the same scan → copy → merge `mcpServers` → sync pipeline.
+- Archive extraction is guarded: absolute paths, drive-letter paths, `..`
+  traversal and symlink entries are rejected, and archives that would expand
+  past 50 MB or hold more than 5000 entries fail before anything is installed.
+- A zip may carry `plugin.json` at its root or inside a single top-level
+  wrapper folder; URL downloads are capped at 50 MB and the original source is
+  recorded in the plugin registry.
+- Tests: `tests/test_plugin_sources.py` covers local zip, URL, wrapper folder,
+  traversal, symlink and size-limit rejection.
+
+### Changed — release workflows ignore non-core tags
+
+- The PyPI, MCP Registry, portable-zip and release-smoke workflows now run only
+  for `v*` release tags (or manual dispatch), so `mcptoon-enterprise` tags no
+  longer start failing core-release runs.
+
+### Docs — website links in the README
+
+- Both READMEs now surface Website, Quick Start and Plugin Directory links next
+  to the team edition link.
+
 ## [0.8.57] - 2026-12-20
 
 ### Added — a click-to-read link to the team edition above every badge
