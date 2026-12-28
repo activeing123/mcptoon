@@ -1,0 +1,71 @@
+name: CI (macOS, weekly)
+
+# GitHub-hosted macOS arm64 runners hit capacity constraints on 2026-12-28:
+# jobs sat in the queue and were cancelled ("The job was not acquired by Runner
+# of type hosted even after multiple attempts"), which marked every push CI run
+# as failed and spammed the owner's inbox. Per-push CI (ci.yml) and the release
+# smoke (release-smoke.yml) now cover Linux + Windows only; macOS coverage runs
+# on this schedule (and by hand) instead.
+
+on:
+  schedule:
+    - cron: '23 4 * * 1'
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.14"]
+
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+    - name: Set up Python ${{ matrix.python-version }}
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: ${{ matrix.python-version }}
+
+    - name: Install package
+      run: pip install .
+
+    - name: Install dev dependencies
+      run: pip install pytest pytest-cov pytest-timeout
+
+    - name: Run tests
+      run: python -m pytest tests/ -v --tb=long --cov=mcptoon --cov-report=term-missing
+      env:
+        PYTHONPATH: src
+        PYTHONUTF8: "1"
+
+  install-smoke:
+    runs-on: macos-latest
+
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+    - name: Set up Python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: "3.12"
+
+    - name: Build the wheel
+      run: |
+        python -m pip install --upgrade build
+        python -m build --wheel --outdir dist
+
+    - name: Install the built wheel (not the source tree)
+      shell: bash
+      run: |
+        python -m pip install --force-reinstall --no-deps dist/*.whl
+        python -c "import mcptoon; print('installed mcptoon', mcptoon.__version__)"
+
+    - name: Install pytest
+      run: python -m pip install pytest
+
+    - name: Run the README user-path smoke tests against the installed wheel
+      env:
+        PYTHONUTF8: "1"
+      run: python -m pytest tests/test_cli_smoke.py -v

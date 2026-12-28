@@ -48,7 +48,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # macOS moved to ci-macos.yml (weekly + manual): GitHub-hosted macOS arm64
+        # runners hit capacity constraints on 2026-12-28, jobs waited in the queue
+        # and were cancelled without ever acquiring a runner, marking every push
+        # run as failed and sending a failure notification each time.
+        os: [ubuntu-latest, windows-latest]
         python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
 
     steps:
@@ -103,7 +107,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # macOS is covered weekly by ci-macos.yml (runner capacity, Dec 2026).
+        os: [ubuntu-latest, windows-latest]
         python-version: ["3.12"]
 
     steps:

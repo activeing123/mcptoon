@@ -30,7 +30,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # macOS is covered weekly by ci-macos.yml (runner capacity, Dec 2026).
+        os: [ubuntu-latest, windows-latest]
         python-version: ["3.12"]
 
     steps:
