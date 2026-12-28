@@ -75,9 +75,9 @@
 </p>
 <table align="center">
   <tr>
-    <td align="center"><img src="docs/assets/desktop-en-activity.png" alt="Live activity and savings" width="230"><br><sub>Live activity &amp; savings</sub></td>
-    <td align="center"><img src="docs/assets/desktop-en-skills.png" alt="Skills and MCP — rename or remove" width="230"><br><sub>Skills &amp; MCP — rename / remove</sub></td>
-    <td align="center"><img src="docs/assets/desktop-en-usage.png" alt="Usage and copy-ready commands" width="230"><br><sub>Usage &amp; copy-ready commands</sub></td>
+    <td align="center"><img src="https://raw.githubusercontent.com/activeing123/mcptoon/main/docs/assets/desktop-en-activity.png" alt="Live activity and savings" width="230"><br><sub>Live activity &amp; savings</sub></td>
+    <td align="center"><img src="https://raw.githubusercontent.com/activeing123/mcptoon/main/docs/assets/desktop-en-skills.png" alt="Skills and MCP — rename or remove" width="230"><br><sub>Skills &amp; MCP — rename / remove</sub></td>
+    <td align="center"><img src="https://raw.githubusercontent.com/activeing123/mcptoon/main/docs/assets/desktop-en-usage.png" alt="Usage and copy-ready commands" width="230"><br><sub>Usage &amp; copy-ready commands</sub></td>
   </tr>
 </table>
 

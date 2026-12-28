@@ -75,9 +75,9 @@
 </p>
 <table align="center">
   <tr>
-    <td align="center"><img src="docs/assets/desktop-zh-activity.png" alt="实时活动与节省" width="230"><br><sub>实时活动与节省</sub></td>
-    <td align="center"><img src="docs/assets/desktop-zh-skills.png" alt="技能与 MCP — 改名、删除" width="230"><br><sub>技能与 MCP — 改名、删除</sub></td>
-    <td align="center"><img src="docs/assets/desktop-zh-usage.png" alt="用法与可复制命令" width="230"><br><sub>用法与可复制命令</sub></td>
+    <td align="center"><img src="https://raw.githubusercontent.com/activeing123/mcptoon/main/docs/assets/desktop-zh-activity.png" alt="实时活动与节省" width="230"><br><sub>实时活动与节省</sub></td>
+    <td align="center"><img src="https://raw.githubusercontent.com/activeing123/mcptoon/main/docs/assets/desktop-zh-skills.png" alt="技能与 MCP — 改名、删除" width="230"><br><sub>技能与 MCP — 改名、删除</sub></td>
+    <td align="center"><img src="https://raw.githubusercontent.com/activeing123/mcptoon/main/docs/assets/desktop-zh-usage.png" alt="用法与可复制命令" width="230"><br><sub>用法与可复制命令</sub></td>
   </tr>
 </table>
 
