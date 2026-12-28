@@ -5,6 +5,26 @@ All notable changes to mcptoon will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.60] - 2026-12-28
+
+### Added — bilingual desktop panel
+
+- The Windows panel now speaks English and Chinese. It follows mcptoon's
+  existing `lang` setting (auto = the Windows display language, then
+  `MCPTOON_LANG` / `LC_ALL` / `LANG`), and a small EN / 中 button in the
+  header switches instantly. The choice is stored in
+  `~/.mcptoon/settings.json` and applies to the panel, its tray menu and
+  the CLI at the same time.
+- Skill and MCP result messages now follow the same language.
+- README.md and README.zh-CN.md show a three-panel desktop showcase
+  (activity, skills/MCP, usage) with English or Chinese screenshots
+  matching the document language.
+
+### Changed — docs and tests
+
+- `cargo test` grows to 8 tests (language tag mapping, settings write
+  guard, plus the existing rename/remove/backup tests).
+
 ## [0.8.59] - 2026-12-28
 
 ### Added — Windows desktop panel ships with the package
