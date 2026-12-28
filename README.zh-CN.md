@@ -35,7 +35,7 @@
   <a href="https://pypi.org/project/mcptoon/"><img src="https://img.shields.io/pypi/v/mcptoon?style=flat-square&color=238636&logo=pypi&logoColor=white" alt="PyPI 版本"></a>
   <a href="https://github.com/activeing123/mcptoon/stargazers"><img src="https://img.shields.io/github/stars/activeing123/mcptoon?style=flat-square&logo=github&color=58a6ff" alt="GitHub Stars"></a>
   <a href="https://github.com/activeing123/mcptoon/actions"><img src="https://img.shields.io/github/actions/workflow/status/activeing123/mcptoon/ci.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white" alt="CI 构建"></a>
-  <a href="#贡献指南"><img src="https://img.shields.io/badge/tests-3395%20passed-success?style=flat-square&logo=pytest&logoColor=white" alt="测试"></a>
+  <a href="#贡献指南"><img src="https://img.shields.io/badge/tests-3393%20passed-success?style=flat-square&logo=pytest&logoColor=white" alt="测试"></a>
   <a href="https://github.com/activeing123/mcptoon"><img src="https://img.shields.io/badge/dependencies-0%20(stdlib%20only)-blue?style=flat-square" alt="零第三方依赖"></a>
   <a href="https://github.com/activeing123/mcptoon/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-informational?style=flat-square" alt="许可证"></a>
   <a href="https://github.com/activeing123/mcptoon/blob/main/enterprise/README.md"><img src="https://img.shields.io/badge/team%20edition-free%20in%200.1.x-6366F1?style=flat-square" alt="企业版"></a>
@@ -107,7 +107,7 @@ https://github.com/user-attachments/assets/a40bff9a-7f47-4bd2-84ec-04508e5b2a81
 </p>
 
 <p align="center">
-  <b><code>pip install mcptoon &amp;&amp; mcptoon quickstart --yes</code></b> — 565KB，零依赖，零配置。
+  <b><code>pip install mcptoon &amp;&amp; mcptoon quickstart --yes</code></b> — 3.6MB，零依赖，零配置。
 </p>
 
 <p align="center">
@@ -158,7 +158,7 @@ mcptoon 安装后**会自动将官方技能（`/mcptoon`）注入到所有检测
 <h4>⚡ 终端极客方式：30 秒搞定</h4>
 
 ```bash
-# 1. 一键安装（零依赖，565KB）
+# 1. 一键安装（零依赖，3.6MB）
 pip install mcptoon
 
 # 2. 一键检测并自动配置已安装的 Agent
@@ -208,7 +208,7 @@ mcptoon desktop uninstall   # 停掉、删除开机启动和程序文件
 
 | 🛡️ 安全、轻量、隐私 | 📚 文档与体检 |
 | :--- | :--- |
-| • ✅ **零第三方依赖**：纯标准库，`pyproject.toml` 干净<br>• ✅ **565KB，2 秒装完**<br>• ✅ **100% 本地**：不上云、无遥测、可断网<br>• ✅ **三道闸**：每次调用查危险操作 + 提示注入 + 凭据泄露<br>• ✅ **XDG 规范**：沙箱友好，`--dir` 隔离 | • ✅ **文档路由**：`docs` 给 Markdown 树建索引，投喂 1 章而非 19 章（4 万 → 1.7 万 token）<br>• ✅ **文档内检索**：`kb` 只回段落不回整篇（95KB → 3 段）<br>• ✅ **自愈体检**：`doctor` 修 stdio 管道与环境，`health` 探每个服务器<br>• ✅ **当场证明**：`bench` / `demo` 在本机跑真实数字<br>• ✅ **透明播报**：`footer-facts` 每轮打印实时节省 |
+| • ✅ **零第三方依赖**：纯标准库，`pyproject.toml` 干净<br>• ✅ **3.6MB，2 秒装完**<br>• ✅ **100% 本地**：不上云、无遥测、可断网<br>• ✅ **三道闸**：每次调用查危险操作 + 提示注入 + 凭据泄露<br>• ✅ **XDG 规范**：沙箱友好，`--dir` 隔离 | • ✅ **文档路由**：`docs` 给 Markdown 树建索引，投喂 1 章而非 19 章（4 万 → 1.7 万 token）<br>• ✅ **文档内检索**：`kb` 只回段落不回整篇（95KB → 3 段）<br>• ✅ **自愈体检**：`doctor` 修 stdio 管道与环境，`health` 探每个服务器<br>• ✅ **当场证明**：`bench` / `demo` 在本机跑真实数字<br>• ✅ **透明播报**：`footer-facts` 每轮打印实时节省 |
 
 <sub>全部命令与参数见 [All commands](#all-commands)。</sub>
 
@@ -232,7 +232,7 @@ mcptoon 把这些描述**留在磁盘上、不放进上下文**，只交给 Agen
 
 什么都不丢：完整 schema 和完整技能全文，永远只差一条命令。省下的只有上下文窗口。
 
-mcptoon 是一个 **565KB、零依赖的原生 CLI**，管理你电脑上的每个 MCP 工具和 Agent 技能——并让它们在你所有 Agent 之间共享，而你一行配置都不用写。
+mcptoon 是一个 **3.6MB、零依赖的原生 CLI**，管理你电脑上的每个 MCP 工具和 Agent 技能——并让它们在你所有 Agent 之间共享，而你一行配置都不用写。
 
 ## 不只我们一家这么说
 
@@ -360,7 +360,7 @@ mcptoon serve                       # 把所有已配置的服务器收在同一
 ## 30 秒上手
 
 ```bash
-pip install mcptoon                          # 纯标准库，565KB，零依赖
+pip install mcptoon                          # 纯标准库，3.6MB，零依赖
 
 # 一条命令：扫出你的 MCP 服务器、写好配置、把网关登记进你所有 Agent，并告诉它发现了什么。
 # --yes 预先回答接管那个问题。agent 或脚本跑的时候必须传：它没有终端可答，
@@ -818,7 +818,7 @@ mcptoon uninstall               # 完整清理——先打印计划（--dry 预�
 
 ## 信任与安全
 
-**它只是一个 565KB 的原生 CLI——不喜欢，随时删掉；留着它，你永远不必再为任何 Agent 的工具和技能配置操心。** mcptoon 确实会碰你的 Agent 配置，所以它从设计上就做到透明——也让你随时能干净地离开。
+**它只是一个 3.6MB 的原生 CLI——不喜欢，随时删掉；留着它，你永远不必再为任何 Agent 的工具和技能配置操心。** mcptoon 确实会碰你的 Agent 配置，所以它从设计上就做到透明——也让你随时能干净地离开。
 
 每个工具结果在进入你 Agent 之前，都要过三道防护：
 
@@ -856,12 +856,12 @@ git clone https://github.com/activeing123/mcptoon.git
 cd mcptoon
 pip install -e . --no-build-isolation
 pip install pytest pytest-cov
-python -m pytest tests/ -v   # 3395 passed, 8 skipped
+python -m pytest tests/ -v   # 3393 passed, 8 skipped
 ```
 
 三条硬规则：零依赖（CI 强制）、新功能必须带测试、Windows 是一等目标。新手可以先看 [CONTRIBUTING.md](https://github.com/activeing123/mcptoon/blob/main/CONTRIBUTING.md) 和 [DEVELOPERS.md](https://github.com/activeing123/mcptoon/blob/main/DEVELOPERS.md)。
 
-代码规模：**60 个模块、43,745 行 Python**，零第三方依赖。
+代码规模：**60 个模块、44,031 行 Python**，零第三方依赖。
 
 ---
 

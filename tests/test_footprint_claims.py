@@ -58,7 +58,7 @@ RETIRED_KB = ("50KB", "250KB", "206KB", "232KB", "233KB", "189KB", "128KB",
               "146KB", "180KB", "156KB", "179KB", "190KB", "227KB", "297KB", "301KB",
               "304KB", "306KB", "307KB", "308KB", "322KB", "327KB", "332KB", "334KB",
               "337KB", "339KB", "341KB", "342KB", "346KB", "350KB", "362KB", "363KB",
-              "534KB", "561KB")
+              "534KB", "561KB", "565KB")
 
 # Surfaces that state the suite total but were outside the badge guard.
 # 2026-09-17: the landing pages, DEVELOPERS.md and ROADMAP.md still advertised
@@ -219,7 +219,7 @@ SUITE_PROSE = re.compile(r"(\d[\d,]{2,6})\s*(?:tests?\b|个测试)")
 # against two independent releases and is not a substitute for the real number:
 # the post-release step re-reads PyPI's `.whl` byte count and corrects this pin
 # if the two disagree. 561KB joins RETIRED_KB.
-WHEEL_KB = "565KB"
+WHEEL_KB = "3.6MB"
 
 
 def modules() -> list[Path]:

@@ -5,6 +5,29 @@ All notable changes to mcptoon will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.59] - 2026-12-28
+
+### Added — Windows desktop panel ships with the package
+
+- The bottom-right panel (Tauri 2 + Rust, source in `desktop/`) is bundled
+  into the wheel as `mcptoon/desktop/mcptoon-panel.exe`. On Windows,
+  `mcptoon quickstart --yes` copies it to
+  `%LOCALAPPDATA%\Programs\mcptoon-panel`, registers a per-user autostart
+  entry and launches it; the panel shows live activity, token savings, lets
+  you rename/remove skills and remove MCP servers (with a config backup),
+  and explains day-to-day `/mcptoon` usage plus copyable commands.
+- New `mcptoon desktop status | install | uninstall` commands (all accept
+  `--json`). Other platforms report that the panel is Windows-only.
+- `mcptoon quickstart --no-desktop` skips the panel installation.
+- The panel's tray icon lives in the overflow area; left-click or
+  `Ctrl+Alt+M` shows it, the tray menu has "Show panel" / "Quit panel".
+
+### Changed — docs reflect the bundled panel
+
+- Wheel size claims updated from 565KB to 3.6MB (the binary rides along);
+  Python dependencies stay zero.
+- README and README.zh-CN gained a "Desktop panel (Windows)" section.
+
 ## [0.8.58] - 2026-12-26
 
 ### Added — install Agent Plugins from a zip archive or a URL
