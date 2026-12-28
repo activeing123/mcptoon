@@ -1329,7 +1329,7 @@ class TestAgentTable:
         """DSH is relocatable, so the pointer must follow the home it was started with.
 
         One machine can run several DSH instances with different homes (measured
-        2026-11-11: 18085 → `E:\\dsh-next\\home`, 18090 → its own). A pointer written
+        2026-11-11: 18085 → `~\\.dsh\\home`, 18090 → its own). A pointer written
         into the wrong home is a silent no-op — the sessions that read it never see it.
         """
         from mcptoon.sync import pointer_path

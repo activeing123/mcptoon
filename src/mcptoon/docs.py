@@ -150,7 +150,7 @@ def _doc_slug(root: Path, path: Path) -> str:
     """A stable, readable slug: the path relative to its root, minus ``.md``.
 
     Path separators become ``-`` so ``context/18-台账域.md`` under root
-    ``context`` is ``18-台账域``, while the same file under ``E:\\openthink`` is
+    ``context`` is ``18-台账域``, while the same file under ``~\\notes`` is
     ``context-18-台账域``. The slug is what a user types back, so it stays
     recognisable rather than hashed.
     """

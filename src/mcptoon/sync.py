@@ -284,7 +284,7 @@ def _dsh_agents_path() -> Path:
     constant, because DSH is explicitly *relocatable*: the launcher sets `DSH_HOME`
     to the home it was started with, and one machine can run several instances side
     by side with different homes (measured here 2026-11-11: port 18085 →
-    `E:\\dsh-next\\home`, port 18090 → its own). Reading the variable means `sync`
+    `~\\.dsh\\home`, port 18090 → its own). Reading the variable means `sync`
     writes the pointer into the home of the instance it was invoked from, which is
     the only home whose sessions will read it.
 
