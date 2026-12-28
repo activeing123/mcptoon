@@ -57,8 +57,11 @@ where = ["src"]
 # into each agent's skill folder; without it in the wheel a pip user has no skill
 # to install and the explanation never reaches the agent that needs it.
 # tests/test_skill_package.py pins it.
+# desktop/mcptoon-panel.exe is the bottom-right Windows panel. `mcptoon desktop
+# install` and `quickstart` copy it to %LOCALAPPDATA%\Programs\mcptoon-panel, so
+# it has to travel inside the wheel. tests/test_desktop.py pins it.
 [tool.setuptools.package-data]
-mcptoon = ["packs.json", "skill/SKILL.md"]
+mcptoon = ["packs.json", "skill/SKILL.md", "desktop/mcptoon-panel.exe"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

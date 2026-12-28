@@ -35,7 +35,7 @@
   <a href="https://pypi.org/project/mcptoon/"><img src="https://img.shields.io/pypi/v/mcptoon?style=flat-square&color=238636&logo=pypi&logoColor=white" alt="PyPI version"></a>
   <a href="https://github.com/activeing123/mcptoon/stargazers"><img src="https://img.shields.io/github/stars/activeing123/mcptoon?style=flat-square&logo=github&color=58a6ff" alt="GitHub Stars"></a>
   <a href="https://github.com/activeing123/mcptoon/actions"><img src="https://img.shields.io/github/actions/workflow/status/activeing123/mcptoon/ci.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white" alt="CI Build"></a>
-  <a href="#contributing"><img src="https://img.shields.io/badge/tests-3387%20passed-success?style=flat-square&logo=pytest&logoColor=white" alt="Tests"></a>
+  <a href="#contributing"><img src="https://img.shields.io/badge/tests-3395%20passed-success?style=flat-square&logo=pytest&logoColor=white" alt="Tests"></a>
   <a href="https://github.com/activeing123/mcptoon"><img src="https://img.shields.io/badge/dependencies-0%20(stdlib%20only)-blue?style=flat-square" alt="Zero Dependencies"></a>
   <a href="https://github.com/activeing123/mcptoon/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-informational?style=flat-square" alt="License"></a>
   <a href="https://github.com/activeing123/mcptoon/blob/main/enterprise/README.md"><img src="https://img.shields.io/badge/team%20edition-free%20in%200.1.x-6366F1?style=flat-square" alt="Team edition"></a>
@@ -193,6 +193,25 @@ worst state: the full catalog **plus** the gateway, which costs more per turn
 than not installing. `mcptoon quickstart --yes` pre-answers it; the plan is
 still printed, and `mcptoon restore` puts everything back. `doctor` and
 `mcptoon mode` both name this state and the one command that fixes it.
+
+### 🖥️ Desktop panel (Windows)
+
+`mcptoon quickstart --yes` also installs the bottom-right panel on Windows: a small
+always-on-top panel that shows live activity and lets you rename/remove skills and
+MCP servers. It starts with Windows (per-user autostart) and lives in the tray —
+left-click the tray icon or press `Ctrl+Alt+M` to bring it back.
+
+```bash
+mcptoon desktop status      # installed? running? autostart?
+mcptoon desktop install     # install manually (quickstart does this for you)
+mcptoon desktop uninstall   # stop it, remove autostart and the installed files
+```
+
+Needs Windows 10/11 with the WebView2 Runtime (preinstalled on current Windows).
+It installs per-user to `%LOCALAPPDATA%\Programs\mcptoon-panel` — no admin rights.
+On other systems `mcptoon desktop` reports that the panel is Windows-only.
+Day-to-day agent use is still the `/mcptoon` skill / CLI; the panel is for seeing
+status and managing entries.
 
 ### ⚡ Core Capabilities at a Glance
 
@@ -966,7 +985,7 @@ git clone https://github.com/activeing123/mcptoon.git
 cd mcptoon
 pip install -e . --no-build-isolation
 pip install pytest pytest-cov
-python -m pytest tests/ -v   # 3387 passed, 3 skipped
+python -m pytest tests/ -v   # 3395 passed, 8 skipped
 ```
 
 Three hard rules: zero dependencies (CI-enforced), new behavior ships with tests, Windows
@@ -974,7 +993,7 @@ is a first-class target. New here? Start with
 [CONTRIBUTING.md](https://github.com/activeing123/mcptoon/blob/main/CONTRIBUTING.md) and
 [DEVELOPERS.md](https://github.com/activeing123/mcptoon/blob/main/DEVELOPERS.md).
 
-The codebase: **43,745 lines of Python across 59 modules**, zero third-party dependencies.
+The codebase: **43,745 lines of Python across 60 modules**, zero third-party dependencies.
 
 ---
 

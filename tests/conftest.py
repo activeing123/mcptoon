@@ -53,6 +53,11 @@ os.environ["MCPTOON_HOME"] = str(_home / ".mcptoon")
 # nothing outside the temp tree. A test that wants a present DSH sets its own value.
 os.environ["DSH_HOME"] = str(_home / ".dsh")
 
+# The desktop panel is a real Windows GUI process (mcptoon-panel.exe). Tests that
+# run `quickstart` must not copy or launch it in the developer's profile; the
+# install/launch path has its own unit tests with everything stubbed.
+os.environ["MCPTOON_NO_DESKTOP"] = "1"
+
 # Which agent launched pytest must not decide what the suite asserts.
 #
 # `footer.caller_can_shell` and `mode.detect_host` read the *calling* agent's env

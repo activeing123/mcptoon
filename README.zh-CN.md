@@ -35,7 +35,7 @@
   <a href="https://pypi.org/project/mcptoon/"><img src="https://img.shields.io/pypi/v/mcptoon?style=flat-square&color=238636&logo=pypi&logoColor=white" alt="PyPI 版本"></a>
   <a href="https://github.com/activeing123/mcptoon/stargazers"><img src="https://img.shields.io/github/stars/activeing123/mcptoon?style=flat-square&logo=github&color=58a6ff" alt="GitHub Stars"></a>
   <a href="https://github.com/activeing123/mcptoon/actions"><img src="https://img.shields.io/github/actions/workflow/status/activeing123/mcptoon/ci.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white" alt="CI 构建"></a>
-  <a href="#贡献指南"><img src="https://img.shields.io/badge/tests-3387%20passed-success?style=flat-square&logo=pytest&logoColor=white" alt="测试"></a>
+  <a href="#贡献指南"><img src="https://img.shields.io/badge/tests-3395%20passed-success?style=flat-square&logo=pytest&logoColor=white" alt="测试"></a>
   <a href="https://github.com/activeing123/mcptoon"><img src="https://img.shields.io/badge/dependencies-0%20(stdlib%20only)-blue?style=flat-square" alt="零第三方依赖"></a>
   <a href="https://github.com/activeing123/mcptoon/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-informational?style=flat-square" alt="许可证"></a>
   <a href="https://github.com/activeing123/mcptoon/blob/main/enterprise/README.md"><img src="https://img.shields.io/badge/team%20edition-free%20in%200.1.x-6366F1?style=flat-square" alt="企业版"></a>
@@ -180,6 +180,21 @@ mcptoon docs resolve "版本发布门禁怎么运作"
 </table>
 
 **它到底在不在帮你省？** 新装后 mcptoon 可能停在 **直连** 状态——装了但没接进 Agent，一分不省。看 [哪种模式最省？](#哪种模式最省)，或直接跑 `mcptoon mode`。
+
+### 🖥️ 桌面面板（Windows）
+
+`mcptoon quickstart --yes` 在 Windows 上会顺手装好右下角面板：一个小巧的常驻面板，实时显示活动，可以给技能改名、删除技能和 MCP。它会随 Windows 自动启动（按用户设置），收进系统托盘——左键点托盘图标或按 `Ctrl+Alt+M` 可唤回。
+
+```bash
+mcptoon desktop status      # 是否已安装 / 运行中 / 开机启动
+mcptoon desktop install     # 手动安装（quickstart 已自动执行）
+mcptoon desktop uninstall   # 停掉、删除开机启动和程序文件
+```
+
+需要 Windows 10/11 且装有 WebView2 Runtime（现在的 Windows 默认自带）。
+按用户安装到 `%LOCALAPPDATA%\Programs\mcptoon-panel`，不需要管理员权限。
+其他系统上 `mcptoon desktop` 会提示面板仅支持 Windows。
+日常 agent 使用仍走 `/mcptoon` 技能或命令行；面板负责看状态和管理条目。
 
 ### ⚡ 全能力全景速览
 
@@ -841,12 +856,12 @@ git clone https://github.com/activeing123/mcptoon.git
 cd mcptoon
 pip install -e . --no-build-isolation
 pip install pytest pytest-cov
-python -m pytest tests/ -v   # 3387 passed, 3 skipped
+python -m pytest tests/ -v   # 3395 passed, 8 skipped
 ```
 
 三条硬规则：零依赖（CI 强制）、新功能必须带测试、Windows 是一等目标。新手可以先看 [CONTRIBUTING.md](https://github.com/activeing123/mcptoon/blob/main/CONTRIBUTING.md) 和 [DEVELOPERS.md](https://github.com/activeing123/mcptoon/blob/main/DEVELOPERS.md)。
 
-代码规模：**59 个模块、43,745 行 Python**，零第三方依赖。
+代码规模：**60 个模块、43,745 行 Python**，零第三方依赖。
 
 ---
 

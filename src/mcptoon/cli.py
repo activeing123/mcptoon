@@ -58,7 +58,7 @@ KNOWN_FLAGS = frozenset(
         "--json", "--keep", "--k", "--limit", "--list", "--listen", "--max-chars", "--mcptoon",
         "--no-keep-config", "--keep-history", "--guide",
         "--model",
-        "--no-configs",
+        "--no-configs", "--no-desktop",
         "--no-env", "--no-local", "--no-network", "--no-self", "--no-sync", "--npm", "--pip",
         "--quiet", "--quick", "--query", "--raw", "--remove", "--request-state", "--roots", "--search",
         "--summary", "--clear", "--host", "--export", "--follow", "--since",
@@ -163,6 +163,7 @@ _COMPLETION_COMMANDS = (
     "init", "inspect", "install", "kb", "list", "manifest", "mode", "off", "openapi", "graphql", "auth", "resources", "prompts", "complete", "bake", "plugin",
     "policy", "quickstart", "remove", "report", "savings", "restore", "retrieve", "search",
     "select", "serve", "session", "skills", "skeleton", "stats", "status", "statusline", "sync", "toggle", "credit",
+    "desktop",
     "uninstall", "update", "usage", "upgrade",
     # aliases the dispatch chain also accepts
     "servers", "tools", "qs", "brief",
@@ -342,6 +343,7 @@ COMMAND_FLAGS = {
     "stats": frozenset(),
     "status": frozenset(),
     "credit": frozenset(),
+    "desktop": frozenset(),
     "savings": frozenset(),
     "footer-facts": frozenset(),
     "mode": frozenset(),
@@ -358,7 +360,7 @@ COMMAND_FLAGS = {
     "completion": frozenset({"--dry", "--install", "--uninstall"}),
     "off": frozenset({"--dry", "--dry-run"}),
     "init": frozenset({"--auto", "--dry", "--dry-run", "--force", "--http"}),
-    "quickstart": frozenset({"--dry", "--http", "--no-self", "--takeover", "--yes"}),
+    "quickstart": frozenset({"--dry", "--http", "--no-desktop", "--no-self", "--takeover", "--yes"}),
     "import": frozenset({"--file", "--force", "--from", "--write"}),
     "restore": frozenset({"--agent", "--dry", "--dry-run", "--yes"}),
     "uninstall": frozenset({"--dry", "--dry-run", "--keep-history",
@@ -925,6 +927,8 @@ def _run(state: dict) -> None:
         mode_mod.run(rest, fmt, head_n, max_chars, full)
     elif command == "credit":
         _cmd_credit(rest, fmt, head_n, max_chars, full)
+    elif command == "desktop":
+        _cmd_desktop(rest, fmt, head_n, max_chars, full)
     elif command == "statusline":
         from . import mode as mode_mod
         mode_mod.run_statusline(rest, fmt, head_n, max_chars, full)
@@ -2750,6 +2754,7 @@ def _cmd_quickstart(rest, fmt="auto"):
         mcptoon quickstart --no-self    # sync servers only, don't register the gateway
         mcptoon quickstart --takeover   # route servers through the gateway (scripted; no prompt)
         mcptoon quickstart --yes        # pre-answer the takeover prompt (use this from an agent)
+        mcptoon quickstart --no-desktop # skip installing the bottom-right desktop panel
     """
     is_dry = "--dry" in rest
     include_self = "--no-self" not in rest
@@ -2978,6 +2983,21 @@ def _cmd_quickstart(rest, fmt="auto"):
                 _cfg.mark_selfheal_done(skills_mod.self_fingerprint())
             except Exception:
                 pass
+        except Exception:
+            pass
+
+    # Step 4d: install the bottom-right desktop panel (Windows only, best-effort).
+    # Set MCPTOON_NO_DESKTOP=1 to skip it; `--no-desktop` does the same per run.
+    if (not is_dry and "--no-desktop" not in rest
+            and os.environ.get("MCPTOON_NO_DESKTOP") != "1"):
+        try:
+            from . import desktop as desktop_mod
+            if desktop_mod.supported() and desktop_mod.bundled_exe() is not None:
+                d = desktop_mod.install()
+                if d.get("installed"):
+                    print(f"  ✓ 右下角面板已安装并启动（开机自启）: {d.get('path')}")
+                elif d.get("error"):
+                    print(f"  · 右下角面板未安装: {d['error']}")
         except Exception:
             pass
 
@@ -4706,6 +4726,65 @@ def _cmd_credit(_rest, fmt, head_n=0, max_chars=0, full=False):
     act = rec.get("one_action") or rec.get("reason")
     if act:
         print(("  下一步：" if zh else "  Next: ") + str(act))
+
+
+def _cmd_desktop(rest, fmt, head_n=0, max_chars=0, full=False):
+    """The bottom-right desktop panel: install, check, or remove it.
+
+    The panel is a Windows tray app shipped inside this package. On first
+    `mcptoon quickstart` it is installed for you (best-effort); this command is
+    the manual switch.
+
+    Usage:
+        mcptoon desktop                 Show install / running / autostart state
+        mcptoon desktop install         Install to %LOCALAPPDATA%\\Programs\\mcptoon-panel, start it, autostart at login
+        mcptoon desktop uninstall       Stop it, remove the autostart entry and the installed files
+        mcptoon desktop --json          Machine-readable state
+    """
+    from . import desktop as desktop_mod
+
+    action = (rest[0].lower() if rest else "status")
+    if action in ("status", "show"):
+        payload = desktop_mod.status()
+        if fmt == "json":
+            print(output.render(output.stamp_schema(payload), fmt="json",
+                                head_n=head_n, max_chars=max_chars, full=full))
+            return
+        if not payload["supported"]:
+            print("mcptoon desktop: the panel is a Windows app — nothing to show on this system.")
+            return
+        if not payload["installed"]:
+            print("mcptoon desktop: not installed — run `mcptoon desktop install`")
+            return
+        print(f"mcptoon desktop: installed at {payload['path']}")
+        print(f"  running:   {'yes' if payload['running'] else 'no'}")
+        print(f"  autostart: {payload['autostart'] or 'off'}")
+        return
+
+    if action == "install":
+        payload = desktop_mod.install()
+        if fmt == "json":
+            print(output.render(output.stamp_schema(payload), fmt="json",
+                                head_n=head_n, max_chars=max_chars, full=full))
+            return
+        if not payload.get("installed"):
+            _err(f"mcptoon desktop install: {payload.get('error')}")
+            sys.exit(1)
+        print(f"✓ 右下角面板已安装并启动: {payload['path']}")
+        print("  已设为开机启动；卸载用 `mcptoon desktop uninstall`")
+        return
+
+    if action == "uninstall":
+        payload = desktop_mod.uninstall()
+        if fmt == "json":
+            print(output.render(output.stamp_schema(payload), fmt="json",
+                                head_n=head_n, max_chars=max_chars, full=full))
+            return
+        print("✓ 右下角面板已卸载（已删除开机启动和程序文件）")
+        return
+
+    _err(f"mcptoon desktop: unknown action {action!r} — use install | status | uninstall")
+    sys.exit(2)
 
 
 def _cmd_mode(rest, fmt, head_n=0, max_chars=0, full=False):
@@ -7770,6 +7849,8 @@ Usage:
     mcptoon report                        Whole savings account on one screen
     mcptoon savings                       Milestones you've crossed (1B? 4,700 novels?)
     mcptoon credit                        One screen: your mode, what it really saves, one action
+    mcptoon desktop                       Bottom-right desktop panel: status / install / uninstall
+    mcptoon desktop install               Install it to %LOCALAPPDATA%\\Programs\\mcptoon-panel and autostart at login
     mcptoon mode                          Which delivery mode you're in (cli/serve/direct), what each costs
     mcptoon mode recommend                Which mode THIS host should use, and the one action to get there
     mcptoon statusline                    One-line savings badge for a status bar / turn header
@@ -8086,6 +8167,7 @@ def _populate_command_handlers() -> None:
         "stats": _cmd_stats, "skeleton": _cmd_skeleton, "retrieve": _cmd_retrieve, "activity": _cmd_activity,
         "footer-facts": _cmd_footer_facts, "toggle": _cmd_toggle,
         "mode": _cmd_mode, "statusline": _cmd_statusline, "credit": _cmd_credit,
+        "desktop": _cmd_desktop,
         "policy": _cmd_policy, "import": _cmd_import, "doctor": _cmd_doctor,
         "install": _cmd_install, "completion": _cmd_completion,
         "sync": _cmd_sync, "off": _cmd_off, "restore": _cmd_restore,
