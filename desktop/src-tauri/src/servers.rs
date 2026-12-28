@@ -122,7 +122,11 @@ fn delete_server_impl(name: &str) -> Result<OpResult, String> {
         "mcptoon remove"
     } else {
         if cli_result.is_err() {
-            warning = Some("mcptoon remove 未成功，已直接修改配置文件".to_string());
+            warning = Some(if crate::lang::is_en() {
+                "mcptoon remove failed; edited the config file directly".to_string()
+            } else {
+                "mcptoon remove 未成功，已直接修改配置文件".to_string()
+            });
         }
         let mut fresh = read_config()?;
         if !remove_from_config(&mut fresh, name) {
@@ -133,10 +137,17 @@ fn delete_server_impl(name: &str) -> Result<OpResult, String> {
     };
 
     Ok(OpResult {
-        message: format!(
-            "已移除 MCP 服务 {name}（{method}），重启网关后生效；备份在 {}",
-            backup.to_string_lossy()
-        ),
+        message: if crate::lang::is_en() {
+            format!(
+                "Removed MCP server {name} ({method}); restart the gateway to apply. Backup: {}",
+                backup.to_string_lossy()
+            )
+        } else {
+            format!(
+                "已移除 MCP 服务 {name}（{method}），重启网关后生效；备份在 {}",
+                backup.to_string_lossy()
+            )
+        },
         archived_to: None,
         warning,
     })

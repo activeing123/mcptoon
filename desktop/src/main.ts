@@ -2,6 +2,7 @@
 import "./styles.css";
 import logoUrl from "./assets/mcptoon-mark.png";
 import { api, onActivity, onFooter } from "./api";
+import { strings, type Lang } from "./i18n";
 import { openConfirmDialog, openRenameDialog, showToast } from "./ui/modals";
 import { escapeHtml, renderView, type Tab, type ViewState } from "./ui/render";
 
@@ -18,6 +19,7 @@ const state: ViewState = {
   skillWarnings: 0,
   tab: "activity",
   query: "",
+  lang: "zh",
 };
 
 function render(): void {
@@ -31,6 +33,16 @@ function render(): void {
       el.focus();
       if (caret != null) el.setSelectionRange(caret, caret);
     }
+  }
+}
+
+async function loadLang(): Promise<void> {
+  try {
+    const lang = await api.getLang();
+    state.lang = lang === "en" ? "en" : "zh";
+    render();
+  } catch (e) {
+    console.error("lang failed", e);
   }
 }
 
@@ -79,30 +91,51 @@ async function setExpanded(expanded: boolean): Promise<void> {
   }
 }
 
+async function toggleLang(): Promise<void> {
+  const next: Lang = state.lang === "zh" ? "en" : "zh";
+  try {
+    const resolved = await api.setLang(next);
+    state.lang = resolved === "en" ? "en" : "zh";
+    render();
+  } catch (e) {
+    showToast(String(e), "err");
+  }
+}
+
 function onRename(slug: string): void {
-  openRenameDialog(slug, async (next) => {
-    try {
-      const res = await api.renameSkill(slug, next);
-      showToast(res.message, "ok", res.warning);
-      await Promise.all([loadSkills(), loadSnapshot()]);
-      return null;
-    } catch (e) {
-      return String(e);
-    }
-  });
+  openRenameDialog(
+    slug,
+    async (next) => {
+      try {
+        const res = await api.renameSkill(slug, next);
+        const str = strings(state.lang);
+        showToast(str.renamed(slug, next), "ok", res.warning);
+        await Promise.all([loadSkills(), loadSnapshot()]);
+        return null;
+      } catch (e) {
+        return String(e);
+      }
+    },
+    state.lang,
+  );
 }
 
 function onDeleteSkill(slug: string, desc: string): void {
-  const body = `把技能 <code>${escapeHtml(slug)}</code> 移到归档目录并移出索引，之后可以手动移回来恢复。${desc ? `<br><span style="color:var(--ink-faint)">${escapeHtml(desc)}</span>` : ""}`;
+  const str = strings(state.lang);
   openConfirmDialog({
-    title: "移除技能",
-    bodyHtml: body,
-    confirmLabel: "移入归档",
+    title: str.deleteSkillDialogTitle,
+    bodyHtml: str.deleteSkillBody(escapeHtml(slug), escapeHtml(desc)),
+    confirmLabel: str.moveToArchive,
     danger: true,
+    lang: state.lang,
     onConfirm: async () => {
       try {
         const res = await api.deleteSkill(slug);
-        showToast(res.message, "ok", res.archivedTo ? `归档位置：${res.archivedTo}` : res.warning);
+        showToast(
+          str.removedSkill(slug),
+          "ok",
+          res.archivedTo ? str.archivedAt(res.archivedTo) : res.warning,
+        );
         await Promise.all([loadSkills(), loadSnapshot()]);
         return null;
       } catch (e) {
@@ -113,15 +146,17 @@ function onDeleteSkill(slug: string, desc: string): void {
 }
 
 function onDeleteServer(name: string): void {
+  const str = strings(state.lang);
   openConfirmDialog({
-    title: "删除 MCP 服务",
-    bodyHtml: `从 mcptoon 配置里删除服务 <code>${escapeHtml(name)}</code>。删除前会自动备份配置，重启 mcptoon 网关后生效。`,
-    confirmLabel: "删除",
+    title: str.deleteServerDialogTitle,
+    bodyHtml: str.deleteServerBody(escapeHtml(name)),
+    confirmLabel: str.delete,
     danger: true,
+    lang: state.lang,
     onConfirm: async () => {
       try {
         const res = await api.deleteServer(name);
-        showToast(res.message, "ok", res.warning);
+        showToast(str.removedServer(name), "ok", res.warning);
         await loadSnapshot();
         return null;
       } catch (e) {
@@ -147,7 +182,7 @@ async function copyCommand(text: string): Promise<void> {
       ta.remove();
     }
   }
-  showToast(`已复制：${text}`, "ok");
+  showToast(strings(state.lang).copied(text), "ok");
 }
 
 view.addEventListener("click", (event) => {
@@ -160,17 +195,17 @@ view.addEventListener("click", (event) => {
     void setExpanded(false);
   } else if (action === "close") {
     void api.hide();
+  } else if (action === "lang") {
+    void toggleLang();
   } else if (action === "copy") {
     void copyCommand(target.dataset.cmd ?? "");
   } else if (action === "share") {
-    void copyCommand(
-      "mcptoon — 本地 MCP 网关，把 MCP 工具和技能目录压成名字索引，省下 86%–99% 上下文 token。安装即用，零依赖：https://github.com/activeing123/mcptoon",
-    );
+    void copyCommand(strings(state.lang).shareText);
   } else if (action === "star") {
     void api.openUrl("https://github.com/activeing123/mcptoon").catch((e) => showToast(String(e), "err"));
   } else if (action === "refresh") {
     void Promise.all([loadSnapshot(), loadSkills()]);
-    showToast("已刷新", "info");
+    showToast(strings(state.lang).refreshed, "info");
   } else if (action === "tab") {
     state.tab = (target.dataset.tab ?? "activity") as Tab;
     render();
@@ -199,6 +234,7 @@ view.addEventListener("keydown", (event) => {
 
 async function boot(): Promise<void> {
   render();
+  await loadLang();
   try {
     await Promise.all([loadSnapshot(), loadSkills()]);
     await onActivity(scheduleRefresh);

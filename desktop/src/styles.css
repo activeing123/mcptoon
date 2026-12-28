@@ -587,3 +587,14 @@ button {
 .promo-btn:hover { background: rgba(255, 255, 255, 0.1); color: var(--ink); }
 .promo-btn.star { color: #f6d58a; background: rgba(245, 196, 81, 0.12); border-color: rgba(245, 196, 81, 0.3); }
 .promo-btn.star:hover { background: rgba(245, 196, 81, 0.2); color: #ffe6a8; }
+
+/* language switch */
+.lang-btn {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--ink-dim);
+}
+.lang-btn:hover {
+  color: var(--ink);
+}

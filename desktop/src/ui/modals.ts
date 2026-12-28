@@ -1,5 +1,6 @@
 // search-first: 搜过=GitHub+本机bin+mcptoon源码 候选=无 结论=自建 理由=项目内专用的原生 DOM 弹窗与提示条，依赖本项目的 escapeHtml 与 Tauri 交互，无现有库可精确匹配
 import { escapeHtml } from "./render";
+import { strings, type Lang } from "../i18n";
 
 function mountOverlay(html: string): { overlay: HTMLDivElement; close: () => void } {
   const overlay = document.createElement("div");
@@ -17,16 +18,18 @@ function mountOverlay(html: string): { overlay: HTMLDivElement; close: () => voi
 export function openRenameDialog(
   oldSlug: string,
   onSubmit: (newSlug: string) => Promise<string | null>,
+  lang: Lang,
 ): void {
+  const str = strings(lang);
   const { overlay, close } = mountOverlay(`
     <div class="dialog" role="dialog" aria-modal="true">
-      <h3>重命名技能</h3>
-      <p>把 <code>${escapeHtml(oldSlug)}</code> 改成新名称。会同步改技能目录、SKILL.md、别名引用和使用记录。</p>
+      <h3>${str.renameDialogTitle}</h3>
+      <p>${str.renameDialogBody(escapeHtml(oldSlug))}</p>
       <input id="rename-input" type="text" value="${escapeHtml(oldSlug)}" autocomplete="off" spellcheck="false" />
       <div class="error" id="rename-error"></div>
       <div class="btns">
-        <button class="btn" data-role="cancel">取消</button>
-        <button class="btn primary" data-role="ok">保存</button>
+        <button class="btn" data-role="cancel">${str.cancel}</button>
+        <button class="btn primary" data-role="ok">${str.save}</button>
       </div>
     </div>`);
   const input = overlay.querySelector<HTMLInputElement>("#rename-input")!;
@@ -78,15 +81,17 @@ export function openConfirmDialog(opts: {
   bodyHtml: string;
   confirmLabel: string;
   danger?: boolean;
+  lang: Lang;
   onConfirm: () => Promise<string | null>;
 }): void {
+  const str = strings(opts.lang);
   const { overlay, close } = mountOverlay(`
     <div class="dialog" role="dialog" aria-modal="true">
       <h3>${escapeHtml(opts.title)}</h3>
       <p>${opts.bodyHtml}</p>
       <div class="error" id="confirm-error"></div>
       <div class="btns">
-        <button class="btn" data-role="cancel">取消</button>
+        <button class="btn" data-role="cancel">${str.cancel}</button>
         <button class="btn ${opts.danger ? "danger" : "primary"}" data-role="ok">${escapeHtml(opts.confirmLabel)}</button>
       </div>
     </div>`);

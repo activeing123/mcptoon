@@ -1,5 +1,6 @@
 // search-first: skip=项目内部 Tauri 装配代码，无外部库选型
 mod links;
+mod lang;
 mod mcptoon;
 mod paths;
 mod process;
@@ -68,7 +69,9 @@ pub fn run() {
             window::set_expanded,
             window::hide_window,
             window::quit_app,
-            links::open_url
+            links::open_url,
+            lang::get_lang,
+            lang::set_lang
         ])
         .run(tauri::generate_context!())
         .expect("error while running mcptoon panel");

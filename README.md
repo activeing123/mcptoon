@@ -68,6 +68,19 @@
   <a href="https://github.com/activeing123/mcptoon/blob/main/enterprise/README.md">Docs</a> · <a href="https://pypi.org/project/mcptoon-enterprise/">pip install mcptoon-enterprise</a> — the core stays zero-dependency Apache-2.0, the add-on is one optional package.</sub>
 </p>
 
+<!-- Desktop panel showcase -->
+<p align="center">
+  <b><a href="#-desktop-panel-windows">🖥️ Windows desktop panel — lives in your bottom-right corner</a></b><br>
+  <sub>Install once with <code>pip install mcptoon &amp;&amp; mcptoon quickstart --yes</code> · tray icon or <code>Ctrl+Alt+M</code> brings it back</sub>
+</p>
+<table align="center">
+  <tr>
+    <td align="center"><img src="docs/assets/desktop-en-activity.png" alt="Live activity and savings" width="230"><br><sub>Live activity &amp; savings</sub></td>
+    <td align="center"><img src="docs/assets/desktop-en-skills.png" alt="Skills and MCP — rename or remove" width="230"><br><sub>Skills &amp; MCP — rename / remove</sub></td>
+    <td align="center"><img src="docs/assets/desktop-en-usage.png" alt="Usage and copy-ready commands" width="230"><br><sub>Usage &amp; copy-ready commands</sub></td>
+  </tr>
+</table>
+
 <!-- Modern Benchmark SVG -->
 <p align="center">
   <img src="https://raw.githubusercontent.com/activeing123/mcptoon/main/assets/benchmark.svg" alt="mcptoon Benchmark: 71,929 to 581 tokens (-99.2%)" width="100%" style="max-width: 960px; border-radius: 12px; margin: 16px 0;">

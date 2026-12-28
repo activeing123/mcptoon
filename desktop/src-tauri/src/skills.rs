@@ -248,7 +248,11 @@ impl SkillStore {
         }
 
         Ok(OpResult {
-            message: format!("已把 {old_slug} 重命名为 {new_slug}"),
+            message: if crate::lang::is_en() {
+                format!("Renamed {old_slug} to {new_slug}")
+            } else {
+                format!("已把 {old_slug} 重命名为 {new_slug}")
+            },
             archived_to: None,
             warning: None,
         })
@@ -290,7 +294,11 @@ impl SkillStore {
             return Err(format!("更新技能索引失败: {e}"));
         }
         Ok(OpResult {
-            message: format!("已移除技能 {slug}"),
+            message: if crate::lang::is_en() {
+                format!("Removed skill {slug}")
+            } else {
+                format!("已移除技能 {slug}")
+            },
             archived_to: Some(display_path(&dest)),
             warning: None,
         })

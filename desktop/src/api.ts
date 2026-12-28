@@ -15,6 +15,8 @@ export const api = {
   hide: () => invoke<void>("hide_window"),
   quit: () => invoke<void>("quit_app"),
   openUrl: (url: string) => invoke<void>("open_url", { url }),
+  getLang: () => invoke<string>("get_lang"),
+  setLang: (lang: string) => invoke<string>("set_lang", { lang }),
 };
 
 export function onActivity(handler: () => void): Promise<UnlistenFn> {

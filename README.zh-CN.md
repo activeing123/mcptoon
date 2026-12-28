@@ -68,6 +68,19 @@
   <a href="https://github.com/activeing123/mcptoon/blob/main/enterprise/README.md">文档</a> · <a href="https://pypi.org/project/mcptoon-enterprise/">pip install mcptoon-enterprise</a> —— 核心仍是零依赖 Apache-2.0，企业版只是一个可选包。</sub>
 </p>
 
+<!-- 桌面面板展示 -->
+<p align="center">
+  <b><a href="#-桌面面板windows">🖥️ Windows 桌面面板 — 常驻右下角</a></b><br>
+  <sub>装一次：<code>pip install mcptoon &amp;&amp; mcptoon quickstart --yes</code> · 左侧托盘图标或 <code>Ctrl+Alt+M</code> 随时唤回</sub>
+</p>
+<table align="center">
+  <tr>
+    <td align="center"><img src="docs/assets/desktop-zh-activity.png" alt="实时活动与节省" width="230"><br><sub>实时活动与节省</sub></td>
+    <td align="center"><img src="docs/assets/desktop-zh-skills.png" alt="技能与 MCP — 改名、删除" width="230"><br><sub>技能与 MCP — 改名、删除</sub></td>
+    <td align="center"><img src="docs/assets/desktop-zh-usage.png" alt="用法与可复制命令" width="230"><br><sub>用法与可复制命令</sub></td>
+  </tr>
+</table>
+
 <!-- 现代化 Benchmark SVG -->
 <p align="center">
   <img src="https://raw.githubusercontent.com/activeing123/mcptoon/main/assets/benchmark.svg" alt="mcptoon Benchmark: 71,929 to 581 tokens (-99.2%)" width="100%" style="max-width: 960px; border-radius: 12px; margin: 16px 0;">
