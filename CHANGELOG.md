@@ -855,7 +855,7 @@ question in the consent rule is closed.
   takeover, and had to hand-write the catalog line into their own instruction file.
   The path follows `DSH_HOME` rather than a vendor constant, because DSH is
   relocatable and one machine can run several instances with different homes
-  (measured: port 18085 → `E:\dsh-next\home`, port 18090 → its own); `~/.dsh` is the
+  (measured: port 18085 → `~\.dsh\home`, port 18090 → its own); `~/.dsh` is the
   fallback. `mcptoon sync --dry` now scans 13 hosts and names DSH.
 - **CLI discovery is counted.** `manifest`, `inspect`, `search` and `select` now
   record a usage line under the reserved `mcptoon` server, the way the gateway's
