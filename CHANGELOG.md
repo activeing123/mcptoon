@@ -5,6 +5,18 @@ All notable changes to mcptoon will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.64] - 2026-12-29
+
+### Added — a manual update check button in the panel
+
+- The expanded panel header now always carries a "check for updates" button
+  (download icon). Clicking it runs `mcptoon desktop update --check --json`,
+  shows "up to date" or "vX available · click to update", and refreshes the
+  update badge right away instead of waiting for the daily check.
+- `mcptoon desktop update --check --json` now also reports `cli_available`,
+  `cli_latest` and `latest` (the panel manifest version), so the button covers
+  both the Python package and the panel exe.
+
 ## [0.8.63] - 2026-12-29
 
 ### Added — visible update entry in the desktop panel

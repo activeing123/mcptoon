@@ -46,10 +46,13 @@ function liveState(s: Snapshot | null): boolean {
 }
 
 function updateButton(u: Footer["update"], str: Strings, full: boolean): string {
-  if (!u?.available || !u.latest) return "";
-  const kind = u.cli ? "cli" : "panel";
-  const label = full ? str.updateAvailable(u.latest) : `↑ v${u.latest}`;
-  return `<button class="${full ? "update-pill" : "update-chip"}" data-action="update" data-kind="${kind}" title="${escapeHtml(str.updateTitle(u.latest))}">${escapeHtml(label)}</button>`;
+  if (u?.available && u.latest) {
+    const kind = u.cli ? "cli" : "panel";
+    const label = full ? str.updateAvailable(u.latest) : `↑ v${u.latest}`;
+    return `<button class="${full ? "update-pill" : "update-chip"}" data-action="update" data-kind="${kind}" title="${escapeHtml(str.updateTitle(u.latest))}">${escapeHtml(label)}</button>`;
+  }
+  if (!full) return "";
+  return `<button class="icon-btn" data-action="check-update" title="${escapeHtml(str.checkUpdateTitle)}">${icons.download}</button>`;
 }
 
 export function renderCapsule(s: Snapshot | null, logo: string, lang: Lang): string {

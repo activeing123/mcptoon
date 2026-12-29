@@ -11,6 +11,7 @@ export const icons = {
   pencil: svg('<path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3Z"/><path d="m13.5 6.5 3 3"/>'),
   trash: svg('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'),
   refresh: svg('<path d="M20 11a8 8 0 0 0-14.6-3M4 4v4h4M4 13a8 8 0 0 0 14.6 3M20 20v-4h-4"/>'),
+  download: svg('<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>'),
   bolt: svg('<path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/>'),
   plug: svg('<path d="M12 22v-5M9 8V2M15 8V2M6 8h12v4a6 6 0 0 1-12 0V8Z"/>'),
   book: svg('<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5Z"/><path d="M4 19a2 2 0 0 0 2 2h13v-4"/>'),

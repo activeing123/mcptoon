@@ -260,6 +260,9 @@ def update(*, apply: bool = True, timeout: float = 60.0) -> dict:
         "error": None,
         "panel_url": None,
         "sha256": None,
+        "latest": None,
+        "cli_available": False,
+        "cli_latest": None,
     }
     if not update_enabled():
         out["error"] = "update check is off"
@@ -267,11 +270,20 @@ def update(*, apply: bool = True, timeout: float = 60.0) -> dict:
     if _under_pytest():
         out["error"] = "skipped under pytest"
         return out
-    from . import desktop
+    from . import desktop, upgrade
     if not desktop.supported():
         out["error"] = "the desktop panel is only available on Windows"
         return out
     out["checked"] = True
+    try:
+        latest, err = upgrade.fetch_latest(timeout=10.0)
+        if latest:
+            upgrade.write_cache(latest, err)
+            if upgrade.is_newer(latest, _current_version()):
+                out["cli_available"] = True
+                out["cli_latest"] = latest
+    except Exception:
+        pass
     manifest = ping()
     if manifest is None:
         out["error"] = "could not reach the update service"
@@ -286,6 +298,7 @@ def update(*, apply: bool = True, timeout: float = 60.0) -> dict:
     dest = desktop.target_exe()
     out["panel_url"] = manifest.get("url")
     out["sha256"] = str(manifest.get("sha256", "")).lower()
+    out["latest"] = str(manifest.get("version") or "")
     if dest.exists() and sha256_file(dest) == out["sha256"]:
         return out
     out["update_available"] = True

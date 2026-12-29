@@ -203,6 +203,30 @@ view.addEventListener("click", (event) => {
       .updatePanel(kind)
       .then(() => showToast(strings(state.lang).updating, "info"))
       .catch((e) => showToast(String(e), "err"));
+  } else if (action === "check-update") {
+    const str = strings(state.lang);
+    showToast(str.checking, "info");
+    void api
+      .checkUpdate()
+      .then((raw) => {
+        const res = JSON.parse(raw) as {
+          error?: string | null;
+          update_available?: boolean;
+          cli_available?: boolean;
+          cli_latest?: string | null;
+          latest?: string | null;
+        };
+        return loadSnapshot().then(() => {
+          if (res.cli_available || res.update_available) {
+            showToast(str.updateFound((res.cli_available ? res.cli_latest : res.latest) || ""), "ok");
+          } else if (res.error) {
+            showToast(str.checkFailed(res.error), "err");
+          } else {
+            showToast(str.upToDate, "ok");
+          }
+        });
+      })
+      .catch((e) => showToast(String(e), "err"));
   } else if (action === "copy") {
     void copyCommand(target.dataset.cmd ?? "");
   } else if (action === "share") {

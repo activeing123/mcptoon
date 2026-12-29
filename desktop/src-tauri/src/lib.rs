@@ -73,7 +73,8 @@ pub fn run() {
             links::open_url,
             lang::get_lang,
             lang::set_lang,
-            update::update_panel
+            update::update_panel,
+            update::check_update
         ])
         .run(tauri::generate_context!())
         .expect("error while running mcptoon panel");

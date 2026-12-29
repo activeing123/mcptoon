@@ -233,16 +233,39 @@ def test_cli_desktop_update_check_json(monkeypatch):
 
 
 def test_update_reports_available_without_applying(tmp_path, monkeypatch):
+    from mcptoon import upgrade
+
     monkeypatch.setattr(panel_update, "update_enabled", lambda: True)
     monkeypatch.setattr(panel_update, "_under_pytest", lambda: False)
     monkeypatch.setattr(desktop, "supported", lambda: True)
-    manifest = {"url": "https://example.test/x.exe", "sha256": "e" * 64}
+    monkeypatch.setattr(upgrade, "fetch_latest", lambda timeout=10.0: ("0.0.1", None))
+    manifest = {"url": "https://example.test/x.exe", "sha256": "e" * 64, "version": "0.8.62"}
     monkeypatch.setattr(panel_update, "ping", lambda timeout=6.0: manifest)
     monkeypatch.setattr(desktop, "target_exe", lambda: tmp_path / "missing.exe")
     result = panel_update.update(apply=False)
     assert result["checked"] is True
     assert result["update_available"] is True
     assert result["updated"] is False
+    assert result["latest"] == "0.8.62"
+    assert result["cli_available"] is False
+
+
+def test_update_reports_newer_cli_package(tmp_path, monkeypatch):
+    from mcptoon import upgrade
+
+    monkeypatch.setattr(panel_update, "update_enabled", lambda: True)
+    monkeypatch.setattr(panel_update, "_under_pytest", lambda: False)
+    monkeypatch.setattr(desktop, "supported", lambda: True)
+    monkeypatch.setattr(panel_update, "_current_version", lambda: "0.8.63")
+    monkeypatch.setattr(panel_update, "_state_path", lambda: tmp_path / "panel-update.json")
+    monkeypatch.setattr(upgrade, "fetch_latest", lambda timeout=10.0: ("0.9.0", None))
+    monkeypatch.setattr(upgrade, "write_cache", lambda *a, **k: None)
+    manifest = {"url": "https://example.test/x.exe", "sha256": "e" * 64, "version": "0.8.63"}
+    monkeypatch.setattr(panel_update, "ping", lambda timeout=6.0: manifest)
+    monkeypatch.setattr(desktop, "target_exe", lambda: tmp_path / "missing.exe")
+    result = panel_update.update(apply=False)
+    assert result["cli_available"] is True
+    assert result["cli_latest"] == "0.9.0"
 
 
 def test_cached_status_reads_cli_cache_and_panel_manifest(tmp_path, monkeypatch):

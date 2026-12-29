@@ -95,3 +95,10 @@ bundled panel) when the CLI itself is behind, or `mcptoon desktop update` when
 only the panel exe differs. The badge is fed by `mcptoon footer-facts --json`
 → `update: {available, latest, cli, panel}`, which only reads local caches;
 the network check stays the once-a-day detached `mcptoon upgrade --check --quiet`.
+
+## Manual check button
+
+The expanded header always has a check-for-updates button (download icon). It
+runs `mcptoon desktop update --check --json` right away, which checks the panel
+manifest and PyPI, refreshes the local caches, and tells you either "up to date"
+or "vX available · click to update" (the update pill/chip then appears).

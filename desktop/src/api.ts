@@ -18,6 +18,7 @@ export const api = {
   getLang: () => invoke<string>("get_lang"),
   setLang: (lang: string) => invoke<string>("set_lang", { lang }),
   updatePanel: (kind: string) => invoke<void>("update_panel", { kind }),
+  checkUpdate: () => invoke<string>("check_update"),
 };
 
 export function onActivity(handler: () => void): Promise<UnlistenFn> {

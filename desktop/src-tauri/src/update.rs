@@ -19,3 +19,11 @@ pub fn update_panel(kind: Option<String>) -> Result<(), String> {
     });
     Ok(())
 }
+
+/// Runs a one-shot update check (panel manifest + PyPI) and returns the CLI's
+/// JSON payload, so the panel can tell "up to date" from "update available"
+/// right away instead of waiting for the next footer poll.
+#[tauri::command]
+pub fn check_update() -> Result<String, String> {
+    crate::process::run_cli(&["desktop", "update", "--check", "--json"])
+}
