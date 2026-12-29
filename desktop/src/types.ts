@@ -26,6 +26,8 @@ export interface Footer {
     latest: string;
     cli?: boolean;
     panel?: boolean;
+    version?: string;
+    checked_at?: number | null;
   };
 }
 

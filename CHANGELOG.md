@@ -5,6 +5,18 @@ All notable changes to mcptoon will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.65] - 2026-12-29
+
+### Added — a version and update row in the panel
+
+- The expanded panel now carries a dedicated version row under the header:
+  the running version, when the last check ran (or the newer version found),
+  and one button that either updates right away or re-checks now.
+- The same version row opens the Usage tab, so the update entry is reachable
+  from the guide page the panel already links to.
+- The crowded download icon button in the header is gone; the chip on the
+  collapsed capsule stays as the always-visible hint.
+
 ## [0.8.64] - 2026-12-29
 
 ### Added — a manual update check button in the panel

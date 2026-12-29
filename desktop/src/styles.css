@@ -224,6 +224,56 @@ button {
 .update-chip:active,
 .update-pill:active { transform: scale(0.95); }
 
+.version-row {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 7px 10px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 11px;
+}
+.version-row .v-cur {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--ink-faint);
+  white-space: nowrap;
+}
+.version-row .v-status {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-faint);
+}
+.version-row .v-status.fresh { color: #c7cbff; }
+.version-row .v-spacer { flex: 1; }
+.version-row .v-btn {
+  flex: none;
+  font: inherit;
+  font-size: 10.5px;
+  cursor: pointer;
+  padding: 3px 10px;
+  border-radius: 99px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--ink);
+  white-space: nowrap;
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+.version-row .v-btn:hover { background: rgba(255, 255, 255, 0.1); }
+.version-row .v-btn:active { transform: scale(0.96); }
+.version-row .v-btn.primary {
+  border-color: rgba(99, 105, 247, 0.45);
+  background: rgba(99, 105, 247, 0.22);
+  color: #c7cbff;
+  font-weight: 600;
+}
+.version-row .v-btn.primary:hover { background: rgba(99, 105, 247, 0.32); }
+
 .hero {
   flex: none;
   display: flex;

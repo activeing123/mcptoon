@@ -1006,7 +1006,7 @@ is a first-class target. New here? Start with
 [CONTRIBUTING.md](https://github.com/activeing123/mcptoon/blob/main/CONTRIBUTING.md) and
 [DEVELOPERS.md](https://github.com/activeing123/mcptoon/blob/main/DEVELOPERS.md).
 
-The codebase: **44,531 lines of Python across 61 modules**, zero third-party dependencies.
+The codebase: **44,544 lines of Python across 61 modules**, zero third-party dependencies.
 
 ---
 

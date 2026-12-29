@@ -279,9 +279,10 @@ def test_cached_status_reads_cli_cache_and_panel_manifest(tmp_path, monkeypatch)
     monkeypatch.setattr(desktop, "supported", lambda: True)
     monkeypatch.setattr(desktop, "target_exe", lambda: exe)
     panel_update._SHA_CACHE.clear()
-    assert panel_update.cached_status() == {
-        "available": False, "latest": "", "cli": False, "panel": False,
-    }
+    empty = panel_update.cached_status()
+    assert empty["available"] is False and empty["latest"] == ""
+    assert empty["cli"] is False and empty["panel"] is False
+    assert empty["version"] == "0.8.62" and empty["checked_at"] is None
     (tmp_path / "upgrade-check.json").write_text(json.dumps({
         "installed": "0.8.62", "latest": "0.8.63", "error": None, "checked_at": 1.0,
     }), encoding="utf-8")

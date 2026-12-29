@@ -263,6 +263,8 @@ def update(*, apply: bool = True, timeout: float = 60.0) -> dict:
         "latest": None,
         "cli_available": False,
         "cli_latest": None,
+        "version": _current_version(),
+        "checked_at": None,
     }
     if not update_enabled():
         out["error"] = "update check is off"
@@ -275,6 +277,7 @@ def update(*, apply: bool = True, timeout: float = 60.0) -> dict:
         out["error"] = "the desktop panel is only available on Windows"
         return out
     out["checked"] = True
+    out["checked_at"] = time.time()
     try:
         latest, err = upgrade.fetch_latest(timeout=10.0)
         if latest:
@@ -340,11 +343,21 @@ def cached_status() -> dict:
     """
     from . import desktop, upgrade
 
-    out = {"available": False, "latest": "", "cli": False, "panel": False}
+    out = {
+        "available": False,
+        "latest": "",
+        "cli": False,
+        "panel": False,
+        "version": _current_version(),
+        "checked_at": None,
+    }
     try:
         cache = upgrade.read_cache() or {}
         latest = str(cache.get("latest") or "")
         installed = _current_version()
+        checked = cache.get("checked_at")
+        if isinstance(checked, (int, float)):
+            out["checked_at"] = float(checked)
         if (not cache.get("error") and latest
                 and str(cache.get("installed") or "") == installed
                 and upgrade.is_newer(latest, installed)):

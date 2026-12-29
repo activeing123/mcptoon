@@ -45,14 +45,26 @@ function liveState(s: Snapshot | null): boolean {
   return now - last < 120 || s.todayCalls > 0;
 }
 
-function updateButton(u: Footer["update"], str: Strings, full: boolean): string {
-  if (u?.available && u.latest) {
-    const kind = u.cli ? "cli" : "panel";
-    const label = full ? str.updateAvailable(u.latest) : `↑ v${u.latest}`;
-    return `<button class="${full ? "update-pill" : "update-chip"}" data-action="update" data-kind="${kind}" title="${escapeHtml(str.updateTitle(u.latest))}">${escapeHtml(label)}</button>`;
-  }
-  if (!full) return "";
-  return `<button class="icon-btn" data-action="check-update" title="${escapeHtml(str.checkUpdateTitle)}">${icons.download}</button>`;
+function updateChip(u: Footer["update"], str: Strings): string {
+  if (!u?.available || !u.latest) return "";
+  const kind = u.cli ? "cli" : "panel";
+  return `<button class="update-chip" data-action="update" data-kind="${kind}" title="${escapeHtml(str.updateTitle(u.latest))}">${escapeHtml(str.updateChip(u.latest))}</button>`;
+}
+
+function versionRow(u: Footer["update"] | null | undefined, str: Strings, lang: Lang): string {
+  const current = `v${u?.version || "—"}`;
+  const available = !!(u?.available && u.latest);
+  const ago = u?.checked_at ? str.lastChecked(formatAgo(u.checked_at, lang)) : str.neverChecked;
+  const status = available ? str.updateAvailable(u.latest) : ago;
+  const action = available
+    ? `<button class="v-btn primary" data-action="update" data-kind="${u!.cli ? "cli" : "panel"}">${escapeHtml(str.updateNow)}</button>`
+    : `<button class="v-btn" data-action="check-update" title="${escapeHtml(str.checkUpdateTitle)}">${escapeHtml(str.checkNow)}</button>`;
+  return `<div class="version-row" title="${escapeHtml(str.versionTitle)}">
+    <span class="v-cur">${escapeHtml(current)}</span>
+    <span class="v-status${available ? " fresh" : ""}">${escapeHtml(status)}</span>
+    <span class="v-spacer"></span>
+    ${action}
+  </div>`;
 }
 
 export function renderCapsule(s: Snapshot | null, logo: string, lang: Lang): string {
@@ -68,7 +80,7 @@ export function renderCapsule(s: Snapshot | null, logo: string, lang: Lang): str
       <div class="topline" data-tauri-drag-region>
         <span class="live-dot ${live ? "" : "idle"}"></span>
         <span>MCPTOON · ${s?.mode ? escapeHtml(s.mode.toUpperCase()) : str.running}</span>
-        ${updateButton(f?.update, str, false)}
+        ${updateChip(f?.update, str)}
       </div>
       <div class="big" data-tauri-drag-region>
         <strong data-bind="saved" data-value="${f ? cumulativeSaved(f) : 0}">${saved}</strong>
@@ -184,7 +196,8 @@ function renderServers(state: ViewState): string {
   return hint + rows;
 }
 
-function renderUsage(lang: Lang): string {
+function renderUsage(state: ViewState): string {
+  const lang = state.lang;
   const str = strings(lang);
   const intro = `<div class="guide">
     <div class="guide-title">${icons.spark} ${str.usageIntroTitle}</div>
@@ -213,6 +226,7 @@ function renderUsage(lang: Lang): string {
     <p>${str.auditText}</p>
   </div>`;
   return (
+    versionRow(state.snapshot?.footer?.update, str, lang) +
     intro +
     promo +
     `<div class="section-hint"><span>${str.cmdsHint}</span><span>${str.cmdsHintRight}</span></div>` +
@@ -266,7 +280,7 @@ export function renderPanel(state: ViewState): string {
   let body: string;
   if (state.tab === "skills") body = renderSkills(state);
   else if (state.tab === "servers") body = renderServers(state);
-  else if (state.tab === "usage") body = renderUsage(state.lang);
+  else if (state.tab === "usage") body = renderUsage(state);
   else body = renderActivity(s, state.lang);
 
   const hero = `<div class="hero">
@@ -288,7 +302,6 @@ export function renderPanel(state: ViewState): string {
         <span class="brand">mcptoon<span>v${escapeHtml(s?.version || "—")}</span></span>
         <span class="pill">${escapeHtml((s?.mode || "serve").toUpperCase())}</span>
       </div>
-      ${updateButton(f?.update, str, true)}
       <button class="icon-btn lang-btn" data-action="lang" title="${str.langTitle}">${str.langSwitch}</button>
       <button class="icon-btn" data-action="refresh" title="${str.refreshTitle}">${icons.refresh}</button>
       <button class="icon-btn" data-action="collapse" title="${str.collapseTitle}">${icons.chevronDown}</button>
@@ -298,6 +311,7 @@ export function renderPanel(state: ViewState): string {
       <span class="howto-text">${icons.spark} ${str.howto}</span>
       <button class="howto-link" data-action="tab" data-tab="usage">${str.howtoLink}</button>
     </div>
+    ${versionRow(f?.update, str, state.lang)}
     ${hero}
     ${renderTiles(s, state.lang)}
     <div class="tabs">${tabHtml}</div>
