@@ -35,7 +35,7 @@
   <a href="https://pypi.org/project/mcptoon/"><img src="https://img.shields.io/pypi/v/mcptoon?style=flat-square&color=238636&logo=pypi&logoColor=white" alt="PyPI 版本"></a>
   <a href="https://github.com/activeing123/mcptoon/stargazers"><img src="https://img.shields.io/github/stars/activeing123/mcptoon?style=flat-square&logo=github&color=58a6ff" alt="GitHub Stars"></a>
   <a href="https://github.com/activeing123/mcptoon/actions"><img src="https://img.shields.io/github/actions/workflow/status/activeing123/mcptoon/ci.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white" alt="CI 构建"></a>
-  <a href="#贡献指南"><img src="https://img.shields.io/badge/tests-3395%20passed-success?style=flat-square&logo=pytest&logoColor=white" alt="测试"></a>
+  <a href="#贡献指南"><img src="https://img.shields.io/badge/tests-3408%20passed-success?style=flat-square&logo=pytest&logoColor=white" alt="测试"></a>
   <a href="https://github.com/activeing123/mcptoon"><img src="https://img.shields.io/badge/dependencies-0%20(stdlib%20only)-blue?style=flat-square" alt="零第三方依赖"></a>
   <a href="https://github.com/activeing123/mcptoon/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-informational?style=flat-square" alt="许可证"></a>
   <a href="https://github.com/activeing123/mcptoon/blob/main/enterprise/README.md"><img src="https://img.shields.io/badge/team%20edition-free%20in%200.1.x-6366F1?style=flat-square" alt="企业版"></a>
@@ -221,7 +221,7 @@ mcptoon desktop uninstall   # 停掉、删除开机启动和程序文件
 
 | 🛡️ 安全、轻量、隐私 | 📚 文档与体检 |
 | :--- | :--- |
-| • ✅ **零第三方依赖**：纯标准库，`pyproject.toml` 干净<br>• ✅ **3.6MB，2 秒装完**<br>• ✅ **100% 本地**：不上云、无遥测、可断网<br>• ✅ **三道闸**：每次调用查危险操作 + 提示注入 + 凭据泄露<br>• ✅ **XDG 规范**：沙箱友好，`--dir` 隔离 | • ✅ **文档路由**：`docs` 给 Markdown 树建索引，投喂 1 章而非 19 章（4 万 → 1.7 万 token）<br>• ✅ **文档内检索**：`kb` 只回段落不回整篇（95KB → 3 段）<br>• ✅ **自愈体检**：`doctor` 修 stdio 管道与环境，`health` 探每个服务器<br>• ✅ **当场证明**：`bench` / `demo` 在本机跑真实数字<br>• ✅ **透明播报**：`footer-facts` 每轮打印实时节省 |
+| • ✅ **零第三方依赖**：纯标准库，`pyproject.toml` 干净<br>• ✅ **3.6MB，2 秒装完**<br>• ✅ **本地优先**：不上云、无账号、更新检查可关<br>• ✅ **三道闸**：每次调用查危险操作 + 提示注入 + 凭据泄露<br>• ✅ **XDG 规范**：沙箱友好，`--dir` 隔离 | • ✅ **文档路由**：`docs` 给 Markdown 树建索引，投喂 1 章而非 19 章（4 万 → 1.7 万 token）<br>• ✅ **文档内检索**：`kb` 只回段落不回整篇（95KB → 3 段）<br>• ✅ **自愈体检**：`doctor` 修 stdio 管道与环境，`health` 探每个服务器<br>• ✅ **当场证明**：`bench` / `demo` 在本机跑真实数字<br>• ✅ **透明播报**：`footer-facts` 每轮打印实时节省 |
 
 <sub>全部命令与参数见 [All commands](#all-commands)。</sub>
 
@@ -842,8 +842,8 @@ mcptoon uninstall               # 完整清理——先打印计划（--dry 预�
 | **凭据泄露检测** | 结果里带 API key 或 token，会在进入上下文之前被拦下 |
 
 - **可逆。** `mcptoon restore` 撤销接管（摘网关、还你服务器）；`mcptoon off` 只摘网关记录；`mcptoon uninstall --dry` 先打印完整移除计划。你的服务器不会被删，除非你显式要求。
-- **没有遥测。** 没有分析、没有崩溃报告、没有回传。
-- **本地优先。** 你的工具、技能和文件都留在你机器上。唯一出门的是 `install --search`，它向注册表要一份目录清单——从不发送你的数据。
+- **没有分析、没有崩溃报告、不上传内容。** 会联网的只有两处：`install --search` 向注册表要一份目录清单（从不发送你的数据）；以及每天一次的更新检查——它只发随机 `install_id`、版本号、系统、架构、语言，不含机器码、账号、路径或文件名。可用 `MCPTOON_NO_UPDATE_CHECK=1`、`DO_NOT_TRACK=1` 或 `settings.json` 里 `"update_check": false` 关掉，细节见 [docs/update-check.md](https://github.com/activeing123/mcptoon/blob/main/docs/update-check.md)。
+- **本地优先。** 你的工具、技能和文件都留在你机器上，任何内容都不出门。
 - **不存凭证。** API key 从你的配置或环境变量直接传递。
 - **没有依赖。** 纯 Python 标准库——供应链里没有东西要审计。CI 用 `scripts/check_zero_deps.py` 强制这条。
 - **没有守护进程。** 纯 CLI——没有常驻进程，没有监听端口。
@@ -869,12 +869,12 @@ git clone https://github.com/activeing123/mcptoon.git
 cd mcptoon
 pip install -e . --no-build-isolation
 pip install pytest pytest-cov
-python -m pytest tests/ -v   # 3395 passed, 8 skipped
+python -m pytest tests/ -v   # 3408 passed, 8 skipped
 ```
 
 三条硬规则：零依赖（CI 强制）、新功能必须带测试、Windows 是一等目标。新手可以先看 [CONTRIBUTING.md](https://github.com/activeing123/mcptoon/blob/main/CONTRIBUTING.md) 和 [DEVELOPERS.md](https://github.com/activeing123/mcptoon/blob/main/DEVELOPERS.md)。
 
-代码规模：**60 个模块、44,046 行 Python**，零第三方依赖。
+代码规模：**61 个模块、44,443 行 Python**，零第三方依赖。
 
 ---
 

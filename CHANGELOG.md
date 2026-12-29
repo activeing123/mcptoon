@@ -5,6 +5,26 @@ All notable changes to mcptoon will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.62] - 2026-12-29
+
+### Added — update check, panel self-update, install counting
+
+- mcptoon now checks for a newer desktop panel once a day (`panel_update.py`):
+  `POST /v1/ping` with a random `install_id`, version, OS, arch and language
+  returns the release manifest; a newer exe is downloaded, sha256-verified,
+  and swapped in with the panel stopped and restarted. The bundled exe is
+  also synced after `pip install -U mcptoon` / `mcptoon upgrade`.
+- New CLI: `mcptoon desktop update [--check] [--json]`.
+- The update check also counts installs per day on a Cloudflare Worker +
+  Durable Object (`panel-api/`, `/v1/stats` with bearer token). It can be
+  turned off with `MCPTOON_NO_UPDATE_CHECK=1`, `DO_NOT_TRACK=1` or
+  `"update_check": false` in settings.json; details in `docs/update-check.md`.
+- Release workflow attaches `mcptoon-panel.exe` and `panel-manifest.json`
+  (version, sha256, size, url) to every GitHub Release.
+- `desktop.install_from()` stops a running panel before replacing the exe
+  and starts it again (fixes `PermissionError` on in-place replacement).
+- README privacy wording updated to describe the daily update check.
+
 ## [0.8.61] - 2026-12-28
 
 ### Fixed — README screenshots render on PyPI

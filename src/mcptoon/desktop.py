@@ -34,6 +34,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 APP_NAME = "mcptoon-panel"
@@ -119,18 +120,48 @@ def running_pids() -> list[int]:
     return pids
 
 
-def install(launch: bool = True, autostart: bool = True) -> dict:
-    """Copy the bundled panel to the user's programs dir, set autostart, start it."""
+def spawn_panel(exe: Path) -> bool:
+    """Start the panel detached. True when the process was launched."""
+    try:
+        subprocess.Popen(
+            [str(exe)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL, close_fds=True,
+            creationflags=CREATE_NO_WINDOW | DETACHED_PROCESS,
+        )
+        return True
+    except OSError:
+        return False
+
+
+def stop_panel() -> bool:
+    """Stop a running panel so its exe can be replaced. True when one was stopped."""
+    if not supported() or not running_pids():
+        return False
+    try:
+        subprocess.run(
+            ["taskkill", "/IM", f"{APP_NAME}.exe", "/F"],
+            capture_output=True, timeout=10, creationflags=CREATE_NO_WINDOW,
+        )
+    except Exception:
+        pass
+    for _ in range(30):
+        if not running_pids():
+            break
+        time.sleep(0.1)
+    return True
+
+
+def install_from(src: Path, launch: bool = True, autostart: bool = True) -> dict:
+    """Copy `src` exe to the programs dir (stopping the panel if needed), set autostart, start it."""
     if not supported():
         return {"installed": False, "error": "the desktop panel is only available on Windows"}
-    src = bundled_exe()
-    if src is None:
-        return {"installed": False, "error": "this build does not include mcptoon-panel.exe"}
     dest = target_exe()
     try:
         dest.parent.mkdir(parents=True, exist_ok=True)
         updated = False
         if not dest.exists() or not filecmp.cmp(src, dest, shallow=False):
+            if running_pids():
+                stop_panel()
             tmp = dest.with_name(dest.name + ".new")
             shutil.copyfile(src, tmp)
             try:
@@ -146,12 +177,7 @@ def install(launch: bool = True, autostart: bool = True) -> dict:
         return {"installed": False, "error": str(exc)}
     started = False
     if launch and not running_pids():
-        subprocess.Popen(
-            [str(dest)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL, close_fds=True,
-            creationflags=CREATE_NO_WINDOW | DETACHED_PROCESS,
-        )
-        started = True
+        started = spawn_panel(dest)
     return {
         "installed": True,
         "path": str(dest),
@@ -160,6 +186,16 @@ def install(launch: bool = True, autostart: bool = True) -> dict:
         "running": bool(running_pids()),
         "started": started,
     }
+
+
+def install(launch: bool = True, autostart: bool = True) -> dict:
+    """Copy the bundled panel to the user's programs dir, set autostart, start it."""
+    src = bundled_exe()
+    if src is None:
+        if not supported():
+            return {"installed": False, "error": "the desktop panel is only available on Windows"}
+        return {"installed": False, "error": "this build does not include mcptoon-panel.exe"}
+    return install_from(src, launch=launch, autostart=autostart)
 
 
 def uninstall() -> dict:

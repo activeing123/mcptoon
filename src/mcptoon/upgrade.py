@@ -292,6 +292,14 @@ def run(rest: list, fmt: str = "auto") -> None:
     assume_yes = any(a in ("--yes", "-y") for a in rest)
     quiet = any(a in ("--quiet", "-q") for a in rest)
 
+    # Daily panel check-in + panel self-update (best-effort, never changes this
+    # command's result). Skipped under pytest unless MCPTOON_PANEL_API is set.
+    try:
+        from . import panel_update
+        panel_update.maybe_update()
+    except Exception:
+        pass
+
     current = current_version()
     latest, err = fetch_latest()
 
@@ -367,3 +375,18 @@ def run(rest: list, fmt: str = "auto") -> None:
         sys.exit(1)
 
     print(f"  upgraded. Re-run 'mcptoon --version' to confirm {latest} is active.")
+    _sync_installed_panel()
+
+
+def _sync_installed_panel() -> None:
+    """After a package upgrade, swap the installed panel exe using the NEW package code."""
+    try:
+        from . import desktop
+        if not desktop.target_exe().exists():
+            return
+        subprocess.run(
+            [sys.executable, "-m", "mcptoon", "desktop", "install"],
+            check=False, capture_output=True, timeout=120,
+        )
+    except Exception:
+        pass

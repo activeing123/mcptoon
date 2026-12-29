@@ -35,7 +35,7 @@
   <a href="https://pypi.org/project/mcptoon/"><img src="https://img.shields.io/pypi/v/mcptoon?style=flat-square&color=238636&logo=pypi&logoColor=white" alt="PyPI version"></a>
   <a href="https://github.com/activeing123/mcptoon/stargazers"><img src="https://img.shields.io/github/stars/activeing123/mcptoon?style=flat-square&logo=github&color=58a6ff" alt="GitHub Stars"></a>
   <a href="https://github.com/activeing123/mcptoon/actions"><img src="https://img.shields.io/github/actions/workflow/status/activeing123/mcptoon/ci.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white" alt="CI Build"></a>
-  <a href="#contributing"><img src="https://img.shields.io/badge/tests-3395%20passed-success?style=flat-square&logo=pytest&logoColor=white" alt="Tests"></a>
+  <a href="#contributing"><img src="https://img.shields.io/badge/tests-3408%20passed-success?style=flat-square&logo=pytest&logoColor=white" alt="Tests"></a>
   <a href="https://github.com/activeing123/mcptoon"><img src="https://img.shields.io/badge/dependencies-0%20(stdlib%20only)-blue?style=flat-square" alt="Zero Dependencies"></a>
   <a href="https://github.com/activeing123/mcptoon/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-informational?style=flat-square" alt="License"></a>
   <a href="https://github.com/activeing123/mcptoon/blob/main/enterprise/README.md"><img src="https://img.shields.io/badge/team%20edition-free%20in%200.1.x-6366F1?style=flat-square" alt="Team edition"></a>
@@ -238,7 +238,7 @@ status and managing entries.
 
 | 🛡️ Safe, small, private | 📚 Docs & doctor |
 | :--- | :--- |
-| • ✅ **Zero dependencies**: pure standard library, `pyproject.toml` clean<br>• ✅ **3.6MB, installs in 2s**<br>• ✅ **100% local & private**: no cloud, no telemetry, air-gap ready<br>• ✅ **Guards**: destructive-op + prompt-injection + credential-leak checks on every call<br>• ✅ **XDG compliant**: sandbox-friendly `--dir` isolation | • ✅ **Docs router**: `docs` indexes a Markdown tree, feeds 1 chapter instead of 19 (40k → 17k tokens)<br>• ✅ **Search inside docs**: `kb` returns passages, not whole files (95KB → 3 snippets)<br>• ✅ **Self-heal**: `doctor` repairs stdio pipes & environments; `health` probes every server<br>• ✅ **Live proof**: `bench` / `demo` show the real numbers on your machine<br>• ✅ **Transparent footer**: `footer-facts` prints live savings after each turn |
+| • ✅ **Zero dependencies**: pure standard library, `pyproject.toml` clean<br>• ✅ **3.6MB, installs in 2s**<br>• ✅ **Local-first & private**: no cloud, no account, update check is opt-out<br>• ✅ **Guards**: destructive-op + prompt-injection + credential-leak checks on every call<br>• ✅ **XDG compliant**: sandbox-friendly `--dir` isolation | • ✅ **Docs router**: `docs` indexes a Markdown tree, feeds 1 chapter instead of 19 (40k → 17k tokens)<br>• ✅ **Search inside docs**: `kb` returns passages, not whole files (95KB → 3 snippets)<br>• ✅ **Self-heal**: `doctor` repairs stdio pipes & environments; `health` probes every server<br>• ✅ **Live proof**: `bench` / `demo` show the real numbers on your machine<br>• ✅ **Transparent footer**: `footer-facts` prints live savings after each turn |
 
 <sub>Every command, with flags, is in [All commands](#all-commands).</sub>
 
@@ -965,8 +965,8 @@ Three guards run on every tool result before your agent sees it:
 - **Reversible.** `mcptoon restore` undoes a takeover (drops the gateway and returns
   your servers); `mcptoon off` removes only the gateway entry; `mcptoon uninstall
   --dry` prints the full removal plan first. Your servers are never deleted unless you ask.
-- **No telemetry.** No analytics, no crash reports, nothing phoned home.
-- **Local-first.** Your tools, skills and files stay on your machine. The only thing that leaves is `install --search`, which asks the registries for a catalog listing — it never sends your data.
+- **No analytics, no crash reports, no content upload.** The only network calls that carry anything are `install --search` (asks the registries for a catalog listing, never sends your data) and the once-a-day update check: it sends a random `install_id`, version, OS, arch and language — no machine ID, account, paths, or file names. Turn it off with `MCPTOON_NO_UPDATE_CHECK=1`, `DO_NOT_TRACK=1`, or `"update_check": false` in `settings.json`; see [docs/update-check.md](https://github.com/activeing123/mcptoon/blob/main/docs/update-check.md).
+- **Local-first.** Your tools, skills and files stay on your machine. Nothing about them leaves the machine.
 - **No stored credentials.** API keys pass straight from your config or environment.
 - **No dependencies.** Pure Python standard library — nothing in the supply chain to audit.
   CI enforces it with `scripts/check_zero_deps.py`.
@@ -998,7 +998,7 @@ git clone https://github.com/activeing123/mcptoon.git
 cd mcptoon
 pip install -e . --no-build-isolation
 pip install pytest pytest-cov
-python -m pytest tests/ -v   # 3395 passed, 8 skipped
+python -m pytest tests/ -v   # 3408 passed, 8 skipped
 ```
 
 Three hard rules: zero dependencies (CI-enforced), new behavior ships with tests, Windows
@@ -1006,7 +1006,7 @@ is a first-class target. New here? Start with
 [CONTRIBUTING.md](https://github.com/activeing123/mcptoon/blob/main/CONTRIBUTING.md) and
 [DEVELOPERS.md](https://github.com/activeing123/mcptoon/blob/main/DEVELOPERS.md).
 
-The codebase: **44,046 lines of Python across 60 modules**, zero third-party dependencies.
+The codebase: **44,443 lines of Python across 61 modules**, zero third-party dependencies.
 
 ---
 

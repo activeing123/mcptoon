@@ -73,3 +73,23 @@ jobs:
           --wheel (Get-ChildItem dist/*.whl).FullName
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+    - name: Attach the desktop panel exe and its update manifest to the Release
+      shell: pwsh
+      run: |
+        $tag = "${{ steps.tag.outputs.tag }}"
+        $exe = "src/mcptoon/desktop/mcptoon-panel.exe"
+        if (-not (Test-Path $exe)) { throw "missing $exe" }
+        $sha = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
+        $size = (Get-Item $exe).Length
+        $version = (Select-String -Path pyproject.toml -Pattern '^version\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
+        $manifest = @{
+          version = $version
+          sha256  = $sha
+          size    = $size
+          url     = "https://github.com/activeing123/mcptoon/releases/download/$tag/mcptoon-panel.exe"
+        } | ConvertTo-Json -Compress
+        Set-Content -Path panel-manifest.json -Value $manifest -Encoding utf8NoBOM
+        gh release upload $tag $exe panel-manifest.json --clobber
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

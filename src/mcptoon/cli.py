@@ -343,7 +343,7 @@ COMMAND_FLAGS = {
     "stats": frozenset(),
     "status": frozenset(),
     "credit": frozenset(),
-    "desktop": frozenset(),
+    "desktop": frozenset({"--check"}),
     "savings": frozenset(),
     "footer-facts": frozenset(),
     "mode": frozenset(),
@@ -4753,6 +4753,7 @@ def _cmd_desktop(rest, fmt, head_n=0, max_chars=0, full=False):
     Usage:
         mcptoon desktop                 Show install / running / autostart state
         mcptoon desktop install         Install to %LOCALAPPDATA%\\Programs\\mcptoon-panel, start it, autostart at login
+        mcptoon desktop update          Check the release manifest and update the panel exe in place
         mcptoon desktop uninstall       Stop it, remove the autostart entry and the installed files
         mcptoon desktop --json          Machine-readable state
     """
@@ -4789,6 +4790,29 @@ def _cmd_desktop(rest, fmt, head_n=0, max_chars=0, full=False):
         print("  已设为开机启动；卸载用 `mcptoon desktop uninstall`")
         return
 
+    if action == "update":
+        from . import panel_update as panel_update_mod
+        check_only = "--check" in rest
+        payload = panel_update_mod.update(apply=not check_only)
+        if fmt == "json":
+            print(output.render(output.stamp_schema(payload), fmt="json",
+                                head_n=head_n, max_chars=max_chars, full=full))
+            return
+        if payload.get("error") and not payload.get("update_available"):
+            print(f"mcptoon desktop update: {payload['error']}")
+            return
+        if not payload.get("update_available"):
+            print("✓ 右下角面板已是最新版本")
+            return
+        if check_only:
+            print(f"· 有新版右下角面板可用: {payload.get('panel_url')}")
+            return
+        if payload.get("updated"):
+            print("✓ 右下角面板已更新并重启")
+        else:
+            print(f"· 右下角面板更新未完成: {payload.get('error') or 'unknown error'}")
+        return
+
     if action == "uninstall":
         payload = desktop_mod.uninstall()
         if fmt == "json":
@@ -4798,7 +4822,7 @@ def _cmd_desktop(rest, fmt, head_n=0, max_chars=0, full=False):
         print("✓ 右下角面板已卸载（已删除开机启动和程序文件）")
         return
 
-    _err(f"mcptoon desktop: unknown action {action!r} — use install | status | uninstall")
+    _err(f"mcptoon desktop: unknown action {action!r} — use install | status | update | uninstall")
     sys.exit(2)
 
 

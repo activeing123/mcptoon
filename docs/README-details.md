@@ -283,10 +283,12 @@ Both halves of the toolbox share one engine, one config and one index format.
 | **Add / remove** | `install` · `add` · `remove` | `skills add` · `skills remove --tombstone` |
 | **Health** | `mcptoon health` | `mcptoon skills stats` |
 
-**Runtime.** Python ≥ 3.10 (CI: 3.10–3.13 × Linux, Windows, macOS). 60 modules, 44,046
+**Runtime.** Python ≥ 3.10 (CI: 3.10–3.13 × Linux, Windows, macOS). 61 modules, 44,443
 lines of Python, a **3.6MB** wheel, **zero third-party dependencies**, standard library
 only, enforced in CI by `scripts/check_zero_deps.py`. No daemon, no listening port, no
-telemetry, no stored credentials.
+analytics or content upload, no stored credentials. The daily update check sends a random
+`install_id` plus version/OS/arch/lang and can be turned off with `MCPTOON_NO_UPDATE_CHECK=1`
+(see `docs/update-check.md`).
 
 **Tool formats.** `compact` (names only, default) · `slim` (`name|param:type*`, an
 mcptoon original) · `full` (native JSON Schema) · `toon` (the open TOON standard,
