@@ -7,6 +7,7 @@ mod process;
 mod servers;
 mod skills;
 mod tray;
+mod update;
 mod watcher;
 mod window;
 
@@ -71,7 +72,8 @@ pub fn run() {
             window::quit_app,
             links::open_url,
             lang::get_lang,
-            lang::set_lang
+            lang::set_lang,
+            update::update_panel
         ])
         .run(tauri::generate_context!())
         .expect("error while running mcptoon panel");

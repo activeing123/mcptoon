@@ -4631,6 +4631,21 @@ def _cmd_footer_facts(_rest, fmt, max_chars=0):
         # not advance the nudge's counters, or a script that polls `--json` would
         # burn the human's whole allowance without ever showing them the line.
         payload["next_action"] = footer_mod.next_action_hint()
+        # Network-free update badge for the panel: CLI availability from the
+        # upgrade cache, panel availability from the last ping's manifest.
+        try:
+            from . import panel_update as panel_update_mod
+            payload["update"] = panel_update_mod.cached_status()
+        except Exception:
+            payload["update"] = {"available": False, "latest": "", "cli": False, "panel": False}
+        # The panel polls this JSON every 12s; the human path below spawns the
+        # detached daily `upgrade --check` via maybe_refresh_cache. Do the same
+        # here, or the update check never runs for panel-only users.
+        try:
+            from . import upgrade as upgrade_mod
+            upgrade_mod.maybe_refresh_cache()
+        except Exception:
+            pass
         print(output.render(output.stamp_schema(payload), fmt="json", max_chars=max_chars))
         return
 

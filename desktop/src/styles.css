@@ -193,6 +193,37 @@ button {
   border: 1px solid rgba(99, 105, 247, 0.35);
 }
 
+.update-chip,
+.update-pill {
+  font: inherit;
+  cursor: pointer;
+  border: 1px solid rgba(99, 105, 247, 0.45);
+  background: rgba(99, 105, 247, 0.18);
+  color: #c7cbff;
+  border-radius: 99px;
+  white-space: nowrap;
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+
+.update-chip {
+  font-size: 9.5px;
+  font-family: var(--mono);
+  letter-spacing: 0.02em;
+  text-transform: none;
+  padding: 1px 6px;
+}
+
+.update-pill {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 4px 9px;
+}
+
+.update-chip:hover,
+.update-pill:hover { background: rgba(99, 105, 247, 0.32); }
+.update-chip:active,
+.update-pill:active { transform: scale(0.95); }
+
 .hero {
   flex: none;
   display: flex;

@@ -197,6 +197,12 @@ view.addEventListener("click", (event) => {
     void api.hide();
   } else if (action === "lang") {
     void toggleLang();
+  } else if (action === "update") {
+    const kind = target.dataset.kind === "cli" ? "cli" : "panel";
+    void api
+      .updatePanel(kind)
+      .then(() => showToast(strings(state.lang).updating, "info"))
+      .catch((e) => showToast(String(e), "err"));
   } else if (action === "copy") {
     void copyCommand(target.dataset.cmd ?? "");
   } else if (action === "share") {

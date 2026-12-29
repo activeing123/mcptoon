@@ -82,3 +82,16 @@ mcptoon desktop update          # check and apply now
 mcptoon desktop update --check  # report only
 mcptoon desktop update --json   # machine-readable
 ```
+
+## Visible update entry
+
+When the last check found a newer release, the panel shows it:
+
+- collapsed capsule: a compact `↑ vX.Y.Z` chip next to the mode line
+- expanded header: a `有新版 vX.Y.Z` / `Update vX.Y.Z` pill
+
+Clicking it runs `mcptoon upgrade --yes` (updates the package and syncs the
+bundled panel) when the CLI itself is behind, or `mcptoon desktop update` when
+only the panel exe differs. The badge is fed by `mcptoon footer-facts --json`
+→ `update: {available, latest, cli, panel}`, which only reads local caches;
+the network check stays the once-a-day detached `mcptoon upgrade --check --quiet`.

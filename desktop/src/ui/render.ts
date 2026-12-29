@@ -1,7 +1,7 @@
 // search-first: 搜过=无 候选=无 结论=自建 理由=项目专用界面渲染逻辑，无复用库
 import { formatAgo, formatClock, formatCount, formatTokens, shortTarget } from "../format";
 import { icons } from "../icons";
-import { strings, type Lang } from "../i18n";
+import { strings, type Lang, type Strings } from "../i18n";
 import type { Footer, SkillRow, Snapshot } from "../types";
 
 export type Tab = "activity" | "skills" | "servers" | "usage";
@@ -45,6 +45,13 @@ function liveState(s: Snapshot | null): boolean {
   return now - last < 120 || s.todayCalls > 0;
 }
 
+function updateButton(u: Footer["update"], str: Strings, full: boolean): string {
+  if (!u?.available || !u.latest) return "";
+  const kind = u.cli ? "cli" : "panel";
+  const label = full ? str.updateAvailable(u.latest) : `↑ v${u.latest}`;
+  return `<button class="${full ? "update-pill" : "update-chip"}" data-action="update" data-kind="${kind}" title="${escapeHtml(str.updateTitle(u.latest))}">${escapeHtml(label)}</button>`;
+}
+
 export function renderCapsule(s: Snapshot | null, logo: string, lang: Lang): string {
   const str = strings(lang);
   const f = s?.footer ?? null;
@@ -58,6 +65,7 @@ export function renderCapsule(s: Snapshot | null, logo: string, lang: Lang): str
       <div class="topline" data-tauri-drag-region>
         <span class="live-dot ${live ? "" : "idle"}"></span>
         <span>MCPTOON · ${s?.mode ? escapeHtml(s.mode.toUpperCase()) : str.running}</span>
+        ${updateButton(f?.update, str, false)}
       </div>
       <div class="big" data-tauri-drag-region>
         <strong data-bind="saved" data-value="${f ? cumulativeSaved(f) : 0}">${saved}</strong>
@@ -277,6 +285,7 @@ export function renderPanel(state: ViewState): string {
         <span class="brand">mcptoon<span>v${escapeHtml(s?.version || "—")}</span></span>
         <span class="pill">${escapeHtml((s?.mode || "serve").toUpperCase())}</span>
       </div>
+      ${updateButton(f?.update, str, true)}
       <button class="icon-btn lang-btn" data-action="lang" title="${str.langTitle}">${str.langSwitch}</button>
       <button class="icon-btn" data-action="refresh" title="${str.refreshTitle}">${icons.refresh}</button>
       <button class="icon-btn" data-action="collapse" title="${str.collapseTitle}">${icons.chevronDown}</button>

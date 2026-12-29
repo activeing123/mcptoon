@@ -17,6 +17,7 @@ export const api = {
   openUrl: (url: string) => invoke<void>("open_url", { url }),
   getLang: () => invoke<string>("get_lang"),
   setLang: (lang: string) => invoke<string>("set_lang", { lang }),
+  updatePanel: (kind: string) => invoke<void>("update_panel", { kind }),
 };
 
 export function onActivity(handler: () => void): Promise<UnlistenFn> {

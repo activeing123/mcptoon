@@ -243,3 +243,62 @@ def test_update_reports_available_without_applying(tmp_path, monkeypatch):
     assert result["checked"] is True
     assert result["update_available"] is True
     assert result["updated"] is False
+
+
+def test_cached_status_reads_cli_cache_and_panel_manifest(tmp_path, monkeypatch):
+    from mcptoon import upgrade
+
+    monkeypatch.setattr(panel_update, "_state_path", lambda: tmp_path / "panel-update.json")
+    monkeypatch.setattr(upgrade, "_cache_path", lambda: tmp_path / "upgrade-check.json")
+    monkeypatch.setattr(panel_update, "_current_version", lambda: "0.8.62")
+    exe = tmp_path / "mcptoon-panel.exe"
+    exe.write_bytes(b"panel-bytes")
+    monkeypatch.setattr(desktop, "supported", lambda: True)
+    monkeypatch.setattr(desktop, "target_exe", lambda: exe)
+    panel_update._SHA_CACHE.clear()
+    assert panel_update.cached_status() == {
+        "available": False, "latest": "", "cli": False, "panel": False,
+    }
+    (tmp_path / "upgrade-check.json").write_text(json.dumps({
+        "installed": "0.8.62", "latest": "0.8.63", "error": None, "checked_at": 1.0,
+    }), encoding="utf-8")
+    status = panel_update.cached_status()
+    assert status["cli"] is True and status["available"] is True
+    assert status["latest"] == "0.8.63"
+    (tmp_path / "panel-update.json").write_text(json.dumps({
+        "manifest": {"url": "https://example.test/x.exe", "sha256": "f" * 64, "version": "0.8.63"},
+    }), encoding="utf-8")
+    assert panel_update.cached_status()["panel"] is True
+    (tmp_path / "panel-update.json").write_text(json.dumps({
+        "manifest": {"url": "https://example.test/x.exe", "sha256": _sha(b"panel-bytes")},
+    }), encoding="utf-8")
+    assert panel_update.cached_status()["panel"] is False
+
+
+def test_cached_status_ignores_cache_from_another_install(tmp_path, monkeypatch):
+    from mcptoon import upgrade
+
+    monkeypatch.setattr(panel_update, "_state_path", lambda: tmp_path / "panel-update.json")
+    monkeypatch.setattr(upgrade, "_cache_path", lambda: tmp_path / "upgrade-check.json")
+    monkeypatch.setattr(panel_update, "_current_version", lambda: "0.8.62")
+    monkeypatch.setattr(desktop, "supported", lambda: False)
+    (tmp_path / "upgrade-check.json").write_text(json.dumps({
+        "installed": "0.7.0", "latest": "0.8.63", "error": None, "checked_at": 1.0,
+    }), encoding="utf-8")
+    assert panel_update.cached_status()["available"] is False
+
+
+def test_footer_facts_json_carries_update_status(monkeypatch):
+    import io
+    from contextlib import redirect_stdout
+    from mcptoon import cli
+
+    monkeypatch.setattr(panel_update, "cached_status", lambda: {
+        "available": True, "latest": "0.8.63", "cli": True, "panel": False,
+    })
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        cli._cmd_footer_facts([], "json")
+    payload = json.loads(buf.getvalue())
+    assert payload["update"]["available"] is True
+    assert payload["update"]["latest"] == "0.8.63"

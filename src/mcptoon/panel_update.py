@@ -47,6 +47,7 @@ INSTALL_ID_NAME = "install-id"
 CHECK_TTL_HOURS = 24.0
 _ID_RE = re.compile(r"^[0-9a-f]{32}$")
 _OPT_OUT_VALUES = {"1", "true", "yes", "on"}
+_SHA_CACHE: dict[str, tuple[int, int, str]] = {}
 
 
 def _state_dir() -> Path:
@@ -177,6 +178,23 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+def _sha_cached(path: Path) -> str:
+    """sha256_file with a (mtime, size) memo, so the 12s footer poll stays cheap."""
+    try:
+        st = path.stat()
+    except OSError:
+        return ""
+    hit = _SHA_CACHE.get(str(path))
+    if hit and hit[0] == st.st_mtime_ns and hit[1] == st.st_size:
+        return hit[2]
+    try:
+        value = sha256_file(path)
+    except OSError:
+        return ""
+    _SHA_CACHE[str(path)] = (st.st_mtime_ns, st.st_size, value)
+    return value
+
+
 def _download(url: str, dest: Path, expected_sha: str, timeout: float = 60.0) -> None:
     req = urllib.request.Request(url, headers={"user-agent": f"mcptoon/{_current_version()} panel-update"})
     h = hashlib.sha256()
@@ -261,6 +279,10 @@ def update(*, apply: bool = True, timeout: float = 60.0) -> dict:
     if not _valid_manifest(manifest):
         out["error"] = "the service returned an invalid manifest"
         return out
+    state = _read_state()
+    state["last_ping"] = time.time()
+    state["manifest"] = manifest
+    _write_state(state)
     dest = desktop.target_exe()
     out["panel_url"] = manifest.get("url")
     out["sha256"] = str(manifest.get("sha256", "")).lower()
@@ -287,10 +309,48 @@ def maybe_update(*, ttl_hours: float = CHECK_TTL_HOURS, timeout: float = 60.0) -
         return None
     manifest = ping()
     state["last_ping"] = now
+    if _valid_manifest(manifest):
+        state["manifest"] = manifest
     _write_state(state)
     if not _valid_manifest(manifest):
         return None
     return apply_manifest(manifest, timeout=timeout)
+
+
+def cached_status() -> dict:
+    """Network-free view of the last update check, for the footer and panel badge.
+
+    CLI availability comes from the `upgrade-check.json` cache (`upgrade --check`
+    writes it); panel availability compares the manifest sha256 recorded by the
+    last ping with the installed exe. Only newer records count: a stale cache
+    about an older install is ignored, same rule as `upgrade.footer_hint`.
+    """
+    from . import desktop, upgrade
+
+    out = {"available": False, "latest": "", "cli": False, "panel": False}
+    try:
+        cache = upgrade.read_cache() or {}
+        latest = str(cache.get("latest") or "")
+        installed = _current_version()
+        if (not cache.get("error") and latest
+                and str(cache.get("installed") or "") == installed
+                and upgrade.is_newer(latest, installed)):
+            out["cli"] = True
+            out["latest"] = latest
+    except Exception:
+        pass
+    try:
+        manifest = _read_state().get("manifest")
+        if _valid_manifest(manifest) and desktop.supported():
+            dest = desktop.target_exe()
+            if dest.exists() and _sha_cached(dest) != str(manifest["sha256"]).lower():
+                out["panel"] = True
+                if not out["latest"]:
+                    out["latest"] = str(manifest.get("version") or "")
+    except Exception:
+        pass
+    out["available"] = bool(out["cli"] or out["panel"])
+    return out
 
 
 def sync_bundled() -> dict:

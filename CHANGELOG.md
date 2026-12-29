@@ -5,6 +5,20 @@ All notable changes to mcptoon will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.63] - 2026-12-29
+
+### Added — visible update entry in the desktop panel
+
+- The panel now shows when a newer release is known: a compact `↑ vX` chip on
+  the collapsed capsule and a `有新版 vX` / `Update vX` pill in the expanded
+  header. Clicking it runs `mcptoon upgrade --yes` (package + bundled panel)
+  or `mcptoon desktop update` when only the panel exe changed.
+- `mcptoon footer-facts --json` carries an `update` object
+  (`available`, `latest`, `cli`, `panel`) read from local caches only.
+- `footer-facts --json` now also triggers the detached daily
+  `upgrade --check --quiet` (`maybe_refresh_cache`), so panel-only users get
+  the same once-a-day update check as CLI users.
+
 ## [0.8.62] - 2026-12-29
 
 ### Added — update check, panel self-update, install counting

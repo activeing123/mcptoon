@@ -21,6 +21,12 @@ export interface Footer {
   note: string | null;
   cache_age_seconds: number | null;
   servers_uncached: number | null;
+  update?: {
+    available: boolean;
+    latest: string;
+    cli?: boolean;
+    panel?: boolean;
+  };
 }
 
 export interface ServerInfo {
