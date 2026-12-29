@@ -43,7 +43,7 @@ jobs:
           $tag = (gh release view --json tagName -q .tagName)
         }
         if (-not $tag) { throw "could not resolve a release tag" }
-        "value=$tag" >> $env:GITHUB_OUTPUT
+        "tag=$tag" >> $env:GITHUB_OUTPUT
         Write-Host "building for $tag"
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
