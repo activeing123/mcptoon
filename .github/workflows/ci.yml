@@ -174,3 +174,155 @@ jobs:
         PYTHONUTF8: "0"
         PYTHONIOENCODING: gbk
       run: python -m pytest tests/test_cli_stdin_encoding.py -v
+
+  # ── Layer 4c: the Windows-only desktop panel, installed the way a user does ──
+  # GitHub-hosted windows-latest is a disposable Windows VM, so this never
+  # touches a developer machine. It builds the wheel, installs it into a clean
+  # profile, runs the documented first-run command, then asserts the Windows
+  # pieces unit tests can only mock: the copied exe, the HKCU Run autostart
+  # value, the running process and a visible bottom-right window.
+  # It cannot prove real "reboot -> logon -> panel starts" (a job ends before a
+  # reboot could be observed); the Run value + exe path are what Windows uses.
+  desktop-panel-smoke:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+    - name: Set up Python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: "3.12"
+
+    - name: Build the wheel
+      run: |
+        python -m pip install --upgrade build
+        python -m build --wheel --outdir dist
+
+    - name: Install the built wheel (not the source tree)
+      shell: bash
+      run: |
+        python -m pip install --force-reinstall --no-deps dist/*.whl
+        python -c "import mcptoon; print('installed mcptoon', mcptoon.__version__)"
+        python -c "from mcptoon import desktop; exe = desktop.bundled_exe(); assert exe and exe.exists(), exe; print('bundled exe', exe)"
+
+    - name: Ensure WebView2 runtime
+      shell: pwsh
+      run: |
+        $dirs = @(
+          "${env:ProgramFiles(x86)}\Microsoft\EdgeWebView\Application",
+          "$env:ProgramFiles\Microsoft\EdgeWebView\Application"
+        ) | Where-Object { Test-Path $_ }
+        if ($dirs) {
+          "WebView2 runtime present: $($dirs -join ', ')"
+          exit 0
+        }
+        "WebView2 runtime missing; installing the evergreen bootstrapper"
+        $installer = Join-Path $env:TEMP 'MicrosoftEdgeWebview2Setup.exe'
+        Invoke-WebRequest -Uri 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $installer -UseBasicParsing
+        Start-Process -FilePath $installer -ArgumentList '/silent /install' -Wait
+        $after = @(
+          "${env:ProgramFiles(x86)}\Microsoft\EdgeWebView\Application",
+          "$env:ProgramFiles\Microsoft\EdgeWebView\Application"
+        ) | Where-Object { Test-Path $_ }
+        if (-not $after) { throw 'WebView2 runtime install failed' }
+        "WebView2 runtime installed"
+
+    - name: Quickstart on a clean machine
+      shell: pwsh
+      env:
+        PYTHONUTF8: "1"
+      run: |
+        $ErrorActionPreference = 'Continue'
+        mcptoon quickstart --yes 2>&1 | Tee-Object -FilePath quickstart.log
+        $code = $LASTEXITCODE
+        "quickstart_exit=$code"
+        if ($code -ne 0) { exit $code }
+
+    - name: Verify the desktop panel (install, autostart, process, window)
+      shell: pwsh
+      env:
+        PYTHONUTF8: "1"
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $problems = New-Object System.Collections.Generic.List[string]
+
+        $exe = Join-Path $env:LOCALAPPDATA 'Programs\mcptoon-panel\mcptoon-panel.exe'
+        if (-not (Test-Path $exe)) {
+          $problems.Add("panel exe missing: $exe")
+        } else {
+          "panel_exe=$exe size=$((Get-Item $exe).Length)"
+        }
+
+        $runVal = (Get-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'mcptoon-panel' -ErrorAction SilentlyContinue).'mcptoon-panel'
+        $want = '"' + $exe + '"'
+        "run_value=$runVal"
+        if ($runVal -ne $want) { $problems.Add("HKCU Run value mismatch: got [$runVal], want [$want]") }
+
+        $proc = $null
+        for ($i = 0; $i -lt 40 -and -not $proc; $i++) {
+          $proc = Get-CimInstance Win32_Process -Filter "Name='mcptoon-panel.exe'" | Where-Object { $_.ExecutablePath -eq $exe } | Select-Object -First 1
+          if (-not $proc) { Start-Sleep -Milliseconds 500 }
+        }
+        if (-not $proc) { $problems.Add('mcptoon-panel.exe is not running') } else { "panel_pid=$($proc.ProcessId)" }
+
+        $raw = (& mcptoon desktop --json 2>$null | Out-String)
+        "desktop_json=$raw"
+        try {
+          $j = $raw | ConvertFrom-Json
+          if (-not $j.installed) { $problems.Add('desktop --json: installed=false') }
+          if (-not $j.running) { $problems.Add('desktop --json: running=false') }
+          if (-not $j.autostart) { $problems.Add('desktop --json: autostart empty') }
+        } catch {
+          $problems.Add("desktop --json not parseable: $_")
+        }
+
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+        Add-Type @'
+        using System;
+        using System.Runtime.InteropServices;
+        public static class Win32PanelCheck {
+          [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+          [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
+          [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
+        }
+        '@
+        $p = Get-Process -Name 'mcptoon-panel' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe } | Select-Object -First 1
+        $handle = [IntPtr]::Zero
+        if ($p) {
+          for ($i = 0; $i -lt 30; $i++) {
+            $p.Refresh()
+            $handle = $p.MainWindowHandle
+            if ($handle -ne [IntPtr]::Zero -and [Win32PanelCheck]::IsWindowVisible($handle)) { break }
+            Start-Sleep -Milliseconds 500
+          }
+        }
+        $rect = New-Object Win32PanelCheck+RECT
+        if ($handle -eq [IntPtr]::Zero -or -not [Win32PanelCheck]::IsWindowVisible($handle)) {
+          $problems.Add('panel window is not visible (handle=0 or IsWindowVisible false)')
+        } else {
+          [void][Win32PanelCheck]::GetWindowRect($handle, [ref]$rect)
+          "window_rect=($($rect.Left),$($rect.Top))-($($rect.Right),$($rect.Bottom)) screen=$($screen.Width)x$($screen.Height) title=$($p.MainWindowTitle)"
+          if ($rect.Right -lt ($screen.Width * 0.8) -or $rect.Bottom -lt ($screen.Height * 0.8)) {
+            $problems.Add("panel window is not in the bottom-right of the screen: rect=($($rect.Left),$($rect.Top))-($($rect.Right),$($rect.Bottom)) screen=$($screen.Width)x$($screen.Height)")
+          }
+        }
+        try {
+          $bmp = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($screen.Location, [System.Drawing.Point]::Empty, $screen.Size)
+          $shot = Join-Path $PWD 'desktop-panel.png'
+          $bmp.Save($shot, [System.Drawing.Imaging.ImageFormat]::Png)
+          $g.Dispose(); $bmp.Dispose()
+          "screenshot=$shot size=$((Get-Item $shot).Length)"
+        } catch {
+          "screenshot skipped: $_"
+        }
+
+        if ($problems.Count -gt 0) {
+          $problems | ForEach-Object { "::error::$_" }
+          exit 1
+        }
+        'desktop panel checks passed'
