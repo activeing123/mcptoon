@@ -2767,6 +2767,28 @@ def _cmd_quickstart(rest, fmt="auto"):
             http_url = a.split("=", 1)[1]
             break
 
+    def _install_desktop_panel():
+        """Install the Windows panel even when no MCP server was found.
+
+        The panel is the skill/MCP visual surface and the onboarding promise is
+        that one quickstart leaves it in the tray. The empty-machine branch used
+        to return before Step 4d, so a fresh install with no servers never got
+        the panel at all.
+        """
+        if (is_dry or "--no-desktop" in rest
+                or os.environ.get("MCPTOON_NO_DESKTOP") == "1"):
+            return
+        try:
+            from . import desktop as desktop_mod
+            if desktop_mod.supported() and desktop_mod.bundled_exe() is not None:
+                d = desktop_mod.install()
+                if d.get("installed"):
+                    print(f"  ✓ 右下角面板已安装并启动（开机自启）: {d.get('path')}")
+                elif d.get("error"):
+                    print(f"  · 右下角面板未安装: {d['error']}")
+        except Exception:
+            pass
+
     from . import discover as disc
 
     print("mcptoon quickstart — discovering your MCP servers...")
@@ -2809,6 +2831,8 @@ def _cmd_quickstart(rest, fmt="auto"):
             print("")
             print("  Add another:   mcptoon add <name> --stdio npx -y <package>")
             print("                 mcptoon install --search <query>   # search 17,000+")
+            print("")
+            _install_desktop_panel()
             return
         print("  No MCP servers found on this machine.")
         print("")
@@ -2837,6 +2861,8 @@ def _cmd_quickstart(rest, fmt="auto"):
         print("")
         print("  Or browse MCP servers:")
         print("    https://github.com/modelcontextprotocol/servers")
+        print("")
+        _install_desktop_panel()
         return
 
     # Step 2: Write config (unless dry)
@@ -2988,18 +3014,7 @@ def _cmd_quickstart(rest, fmt="auto"):
 
     # Step 4d: install the bottom-right desktop panel (Windows only, best-effort).
     # Set MCPTOON_NO_DESKTOP=1 to skip it; `--no-desktop` does the same per run.
-    if (not is_dry and "--no-desktop" not in rest
-            and os.environ.get("MCPTOON_NO_DESKTOP") != "1"):
-        try:
-            from . import desktop as desktop_mod
-            if desktop_mod.supported() and desktop_mod.bundled_exe() is not None:
-                d = desktop_mod.install()
-                if d.get("installed"):
-                    print(f"  ✓ 右下角面板已安装并启动（开机自启）: {d.get('path')}")
-                elif d.get("error"):
-                    print(f"  · 右下角面板未安装: {d['error']}")
-        except Exception:
-            pass
+    _install_desktop_panel()
 
     # Step 5: The "aha moment" — show slim manifest
     tool_count = None

@@ -283,7 +283,7 @@ Both halves of the toolbox share one engine, one config and one index format.
 | **Add / remove** | `install` · `add` · `remove` | `skills add` · `skills remove --tombstone` |
 | **Health** | `mcptoon health` | `mcptoon skills stats` |
 
-**Runtime.** Python ≥ 3.10 (CI: 3.10–3.13 × Linux, Windows, macOS). 60 modules, 44,031
+**Runtime.** Python ≥ 3.10 (CI: 3.10–3.13 × Linux, Windows, macOS). 60 modules, 44,046
 lines of Python, a **3.6MB** wheel, **zero third-party dependencies**, standard library
 only, enforced in CI by `scripts/check_zero_deps.py`. No daemon, no listening port, no
 telemetry, no stored credentials.

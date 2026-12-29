@@ -71,3 +71,51 @@ def test_uninstall_removes_exe_and_autostart(tmp_path, monkeypatch):
     assert not dest.exists()
     assert not desktop.install_dir().exists()
     assert removed.get("autostart") is True
+
+
+def test_quickstart_empty_machine_installs_desktop_panel(monkeypatch, tmp_path):
+    """A fresh machine with zero MCP servers still gets the panel from quickstart."""
+    import io
+    from contextlib import redirect_stdout
+    from mcptoon import cli
+    from mcptoon import config as cfg
+    from mcptoon import discover
+
+    monkeypatch.setattr(cfg, "_settings_file", lambda: tmp_path / "settings.json")
+    monkeypatch.setattr(cfg, "list_servers", lambda: [])
+    monkeypatch.setattr(discover, "auto_discover",
+                        lambda *a, **k: discover.DiscoveryResult())
+    monkeypatch.delenv("MCPTOON_NO_DESKTOP", raising=False)
+    monkeypatch.setattr(desktop, "supported", lambda: True)
+    monkeypatch.setattr(desktop, "bundled_exe", lambda: tmp_path / "mcptoon-panel.exe")
+    calls = []
+    monkeypatch.setattr(desktop, "install",
+                        lambda *a, **k: calls.append(1) or {
+                            "installed": True,
+                            "path": str(tmp_path / "mcptoon-panel.exe"),
+                        })
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        cli._cmd_quickstart([], "auto")
+    assert calls == [1]
+    assert "右下角面板已安装并启动" in buf.getvalue()
+
+
+def test_quickstart_no_desktop_skips_panel(monkeypatch, tmp_path):
+    import io
+    from contextlib import redirect_stdout
+    from mcptoon import cli
+    from mcptoon import config as cfg
+    from mcptoon import discover
+
+    monkeypatch.setattr(cfg, "_settings_file", lambda: tmp_path / "settings.json")
+    monkeypatch.setattr(cfg, "list_servers", lambda: [])
+    monkeypatch.setattr(discover, "auto_discover",
+                        lambda *a, **k: discover.DiscoveryResult())
+    calls = []
+    monkeypatch.delenv("MCPTOON_NO_DESKTOP", raising=False)
+    monkeypatch.setattr(desktop, "install", lambda *a, **k: calls.append(1))
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        cli._cmd_quickstart(["--no-desktop"], "auto")
+    assert calls == []
