@@ -55,6 +55,43 @@ def test_install_reports_missing_binary(monkeypatch):
     assert "mcptoon-panel.exe" in result["error"]
 
 
+def test_set_autostart_creates_missing_run_key(monkeypatch):
+    """A fresh Windows profile has no HKCU Run key; set_autostart must create it."""
+    import sys
+
+    calls = []
+
+    class FakeKey:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    class FakeWinreg:
+        HKEY_CURRENT_USER = object()
+        KEY_SET_VALUE = 2
+        REG_SZ = 1
+
+        def CreateKeyEx(self, root, subkey, reserved, access):
+            calls.append(("CreateKeyEx", root, subkey, reserved, access))
+            return FakeKey()
+
+        def OpenKey(self, *args):
+            raise AssertionError("OpenKey fails when the Run key does not exist")
+
+        def SetValueEx(self, key, name, reserved, typ, value):
+            calls.append(("SetValueEx", name, typ, value))
+
+    monkeypatch.setitem(sys.modules, "winreg", FakeWinreg())
+    exe = Path(r"C:\x\mcptoon-panel.exe")
+    desktop.set_autostart(exe)
+    assert calls == [
+        ("CreateKeyEx", FakeWinreg.HKEY_CURRENT_USER, desktop.RUN_KEY, 0, FakeWinreg.KEY_SET_VALUE),
+        ("SetValueEx", desktop.RUN_VALUE, FakeWinreg.REG_SZ, f'"{exe}"'),
+    ]
+
+
 def test_uninstall_removes_exe_and_autostart(tmp_path, monkeypatch):
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
     dest = desktop.target_exe()
